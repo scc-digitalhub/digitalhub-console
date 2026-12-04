@@ -30,7 +30,13 @@ import {
 import { useUpload } from './useUpload';
 import { useUploadPart } from './useUploadPart';
 import { useCompleteMultipartUpload } from './useCompleteMultipartUpload';
-import { extractInfo, MiB, numberOfParts, relativePath, sizeThreshold } from './utils';
+import {
+    extractInfo,
+    MiB,
+    numberOfParts,
+    relativePath,
+    sizeThreshold,
+} from './utils';
 
 type UploadFile = UppyFile<Meta, AwsBody>;
 
@@ -103,7 +109,9 @@ const resolveNestedTarget = (
 ): UploadTarget | undefined => {
     const savedTarget =
         (context.id ? findById(data, context.id) : undefined) ??
-        (context.name ? findUniqueExtensionByName(data, context.name) : undefined);
+        (context.name
+            ? findUniqueExtensionByName(data, context.name)
+            : undefined);
     if (savedTarget?.id && savedTarget?.name) {
         return {
             id: savedTarget.id,
@@ -299,8 +307,8 @@ const configureUppy = (
 };
 
 /**
- * Fetch upload urls and upload all files for the persisted entity `target`.
- * Runs detached from the component lifecycle.
+ * Upload all files for the persisted entity `target`, already in UPLOADING with
+ * its upload urls (see prepare). Runs detached from the component lifecycle.
  */
 const startUpload = async (
     uppy: Uppy<Meta, AwsBody>,
@@ -317,8 +325,6 @@ const startUpload = async (
     });
 
     try {
-        await setState(ctx, target, 'UPLOADING');
-
         const result: UploadResult<Meta, AwsBody> | undefined =
             await uppy.upload();
         console.log('[uploader] transfer finished', {
@@ -342,6 +348,24 @@ const startUpload = async (
     }
 };
 
+/**
+ * Endpoint for multipart parts and completion: extension files go through the
+ * extension endpoints of the parent (any parent state), other files through
+ * the target itself (in UPLOADING)
+ */
+const partsEndpoint = (
+    ctx: Latest,
+    target: UploadTarget,
+    resolutionContext: PathResolutionContext
+): { resource: string; id: string; extension?: string } =>
+    resolutionContext.extension
+        ? {
+              resource: resolutionContext.resource,
+              id: resolutionContext.id,
+              extension: resolutionContext.extension,
+          }
+        : { resource: target.resource ?? ctx.resource, id: target.id };
+
 const createResourceUploadTransport = (
     ctx: Latest,
     target: UploadTarget,
@@ -349,12 +373,12 @@ const createResourceUploadTransport = (
     resolutionContext: PathResolutionContext
 ): UploadTransport => ({
     getUploadInfo: async file => {
-        const filename = [
-            resolutionContext.filenamePrefix,
-            relativePath(file),
-        ]
-            .filter(Boolean)
-            .join('/');
+        //extension endpoints resolve within the extension folder: no prefix
+        const filename = resolutionContext.extension
+            ? relativePath(file)
+            : [resolutionContext.filenamePrefix, relativePath(file)]
+                  .filter(Boolean)
+                  .join('/');
         console.log('[uploader] resolving upload info', {
             resource: resolutionContext.resource,
             id: resolutionContext.id,
@@ -367,12 +391,19 @@ const createResourceUploadTransport = (
             },
         });
         const info = await ctx.doUpload(
-            {
-                resource: resolutionContext.resource,
-                id: resolutionContext.id,
-                name: resolutionContext.name,
-                filename,
-            },
+            resolutionContext.extension
+                ? {
+                      resource: resolutionContext.resource,
+                      id: resolutionContext.id,
+                      extension: resolutionContext.extension,
+                      filename,
+                  }
+                : {
+                      resource: resolutionContext.resource,
+                      id: resolutionContext.id,
+                      name: resolutionContext.name,
+                      filename,
+                  },
             numberOfParts(file) > 1
         );
         uploadInfos.set(file.id, info);
@@ -388,8 +419,7 @@ const createResourceUploadTransport = (
         if (!info?.path) throw new Error('Upload path not available');
         try {
             return await ctx.doMultipartUpload({
-                resource: target.resource ?? ctx.resource,
-                id: target.id,
+                ...partsEndpoint(ctx, target, resolutionContext),
                 path: info.path,
                 uploadId,
                 partNumber,
@@ -410,8 +440,7 @@ const createResourceUploadTransport = (
         if (!info?.path) throw new Error('Upload path not available');
         try {
             await ctx.completeMultipartUpload({
-                resource: target.resource ?? ctx.resource,
-                id: target.id,
+                ...partsEndpoint(ctx, target, resolutionContext),
                 path: info.path,
                 uploadId,
                 partList,
@@ -432,7 +461,9 @@ const createResourceUploadTransport = (
  * Form coordinator for local file slots. Saved records are resolved before
  * start so the transfer itself needs no record arguments.
  */
-export const useResourceUploader = (props: { id: string }): ResourceUploader => {
+export const useResourceUploader = (props: {
+    id: string;
+}): ResourceUploader => {
     const { id } = props;
     const resource = useResourceContext();
     const dataProvider = useDataProvider();
@@ -478,8 +509,7 @@ export const useResourceUploader = (props: { id: string }): ResourceUploader => 
                 registered.session,
                 registered.uploadInfos,
                 setFiles,
-                () =>
-                    registered!.target?.resource ?? latest.current.resource
+                () => registered!.target?.resource ?? latest.current.resource
             );
         } else {
             Object.assign(registered, slot);
@@ -512,9 +542,7 @@ export const useResourceUploader = (props: { id: string }): ResourceUploader => 
             const targetId = String(target.id);
             let removed = false;
 
-            for (const [slotId, slot] of Array.from(
-                slots.current.entries()
-            )) {
+            for (const [slotId, slot] of Array.from(slots.current.entries())) {
                 if (
                     slot.target?.resource !== target.resource ||
                     String(slot.target?.id ?? '') !== targetId
@@ -594,12 +622,20 @@ export const useResourceUploader = (props: { id: string }): ResourceUploader => 
         await Promise.all(
             Array.from(slots.current.values()).map(async slot => {
                 if (!slot.session.target || !slot.session.transport) return;
+                if (slot.uppy.getFiles().length === 0) return;
                 try {
+                    //upload urls are issued only for objects in UPLOADING
+                    await setState(
+                        latest.current,
+                        slot.session.target,
+                        'UPLOADING'
+                    );
                     await Promise.all(
                         slot.uppy.getFiles().map(async file => {
-                            const info = await slot.session.transport!.getUploadInfo(
-                                file
-                            );
+                            const info =
+                                await slot.session.transport!.getUploadInfo(
+                                    file
+                                );
                             slot.uploadInfos.set(file.id, info);
                         })
                     );
@@ -615,12 +651,9 @@ export const useResourceUploader = (props: { id: string }): ResourceUploader => 
                     });
                     const target = slot.session.target;
                     if (target) {
-                        await setState(
-                            latest.current,
-                            target,
-                            'ERROR',
-                            { message: error?.message }
-                        ).catch(console.error);
+                        await setState(latest.current, target, 'ERROR', {
+                            message: error?.message,
+                        }).catch(console.error);
                     }
                     notify(translate('messages.upload.upload_start_error'), {
                         type: 'error',
@@ -653,14 +686,12 @@ export const useResourceUploader = (props: { id: string }): ResourceUploader => 
                 fileCount: slot.uppy.getFiles().length,
             });
             jobs.push(() =>
-                startUpload(
-                    slot.uppy,
-                    latest.current,
-                    slot.session
-                )
+                startUpload(slot.uppy, latest.current, slot.session)
             );
         }
-        console.log('[uploader] starting queued jobs', { jobCount: jobs.length });
+        console.log('[uploader] starting queued jobs', {
+            jobCount: jobs.length,
+        });
         backgroundUploadManager.start(jobs);
     };
 

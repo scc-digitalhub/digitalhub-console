@@ -74,7 +74,10 @@ export const ExtensionsForm = (props: {
                 disableClear
                 removeButton={<RemoveExtensionButton />}
             >
-                <ExtensionsFormItem schemas={filteredSchemas} parentId={parentId} />
+                <ExtensionsFormItem
+                    schemas={filteredSchemas}
+                    parentId={parentId}
+                />
             </SimpleFormIterator>
         </ArrayInput>
     );
@@ -197,6 +200,7 @@ const ExtensionsFormItem = (props: {
         uploadTarget,
         filenamePrefix: name ? `extensions/${name}` : undefined,
         basePathSuffix: name ? `extensions/${name}/` : undefined,
+        extension: name || undefined,
     });
 
     const kinds = schemas
