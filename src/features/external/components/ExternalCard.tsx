@@ -2,13 +2,13 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-import { useRecordContext } from 'react-admin';
 import { Box, CardActionArea, CardContent, Typography } from '@mui/material';
 import { StyledTemplate } from '../../../common/theme/StyledTemplate';
 import { useExternalSource } from '../ExternalSourceContext';
-import { ExternalItem } from '../ExternalSourceProvider';
+import { useExternalCard } from '../useExternalCard';
 import { displayName } from '../utils';
 import { ExternalLabels, ExternalTypeChips } from './ExternalLabels';
+import { ExternalDescription } from './ExternalDescription';
 
 const textSx = {
     display: 'block',
@@ -16,14 +16,16 @@ const textSx = {
     overflowWrap: 'anywhere',
 };
 
-/** Card of the item in the record context: click to open the detail. */
+/**
+ * Default card of the item in the record context: click to select it. Cards
+ * with another look use `useExternalCard` and the parts they need.
+ */
 export const ExternalCard = () => {
-    const item = useRecordContext<ExternalItem>();
-    const { resource, selected, setSelected } = useExternalSource();
+    const { item, isSelected, select } = useExternalCard();
+    const { resource } = useExternalSource();
 
     if (!item) return null;
 
-    const isSelected = selected?.id === item.id;
     const labels = item.metadata?.labels || [];
 
     return (
@@ -41,7 +43,7 @@ export const ExternalCard = () => {
             }}
         >
             <CardActionArea
-                onClick={() => setSelected(item)}
+                onClick={select}
                 sx={{
                     height: '100%',
                     display: 'flex',
@@ -86,14 +88,11 @@ export const ExternalCard = () => {
                         {item.name}
                     </Typography>
                     {labels.length > 0 && <ExternalLabels labels={labels} />}
-                    {item.metadata?.description && (
-                        <Typography
-                            component="span"
-                            sx={{ ...textSx, lineHeight: 1.4 }}
-                        >
-                            {item.metadata.description}
-                        </Typography>
-                    )}
+                    <ExternalDescription
+                        text={item.metadata?.description}
+                        component="span"
+                        sx={{ ...textSx, lineHeight: 1.4 }}
+                    />
                 </CardContent>
             </CardActionArea>
         </StyledTemplate>

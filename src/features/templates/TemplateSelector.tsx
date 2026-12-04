@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-import { useRecordContext, useTranslate } from 'react-admin';
+import { useTranslate } from 'react-admin';
 import {
     Avatar,
     Box,
@@ -16,12 +16,12 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import { StyledTemplate } from '../../common/theme/StyledTemplate';
 import { LabelsField } from '../../common/components/fields/LabelsField';
-import { shorten } from '../../common/utils/helpers';
 import {
+    ExternalDescription,
     ExternalItem,
     ExternalListView,
     ExternalSourceBase,
-    useExternalSource,
+    useExternalCard,
 } from '../external';
 import { useTemplateSource } from './useTemplateSource';
 
@@ -92,17 +92,13 @@ const ScratchCard = ({ onClick }: { onClick: () => void }) => {
 
 /** template: name, kind, labels and short description */
 const TemplateCard = () => {
-    const template = useRecordContext<ExternalItem>();
-    const { setSelected } = useExternalSource();
+    const { item: template, select } = useExternalCard();
 
     if (!template) return null;
 
     return (
         <StyledTemplate>
-            <CardActionArea
-                onClick={() => setSelected(template)}
-                sx={{ height: CARD_HEIGHT }}
-            >
+            <CardActionArea onClick={select} sx={{ height: CARD_HEIGHT }}>
                 <CardHeader title={template.name} subheader={template.kind} />
                 {template.metadata?.labels && (
                     <Box py={0} px={1}>
@@ -114,12 +110,10 @@ const TemplateCard = () => {
                     </Box>
                 )}
                 <CardContent>
-                    <Typography
-                        variant="body2"
+                    <ExternalDescription
+                        text={template.metadata?.description}
                         sx={{ height: '120px', overflowY: 'auto' }}
-                    >
-                        {shorten(template.metadata?.description, 230)}
-                    </Typography>
+                    />
                 </CardContent>
             </CardActionArea>
         </StyledTemplate>

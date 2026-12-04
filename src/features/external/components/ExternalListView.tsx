@@ -46,8 +46,8 @@ export interface ExternalCardGridProps {
     /** cell of each card: one card per row by default */
     cell?: ReactElement;
     /**
-     * card of each item, reading it from the record context and calling
-     * `setSelected` of the source on click: `ExternalCard` by default
+     * card of each item, any look: it gets the item and the click handler
+     * from `useExternalCard` (`ExternalCard` by default)
      */
     card?: ReactElement;
 }

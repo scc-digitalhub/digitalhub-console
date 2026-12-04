@@ -14,8 +14,7 @@ import {
     ExternalSourceBase,
     ExternalSourceBaseProps,
 } from './ExternalSourceBase';
-import { ExternalListView } from './ExternalListView';
-import { ExternalFilterBarProps } from './ExternalFilterBar';
+import { ExternalListView, ExternalListViewProps } from './ExternalListView';
 import { ExternalDetailView } from './ExternalDetailView';
 import { ExternalDetailToolbar } from './ExternalDetailToolbar';
 
@@ -28,22 +27,25 @@ export interface ExternalDetailParts {
 
 export interface ExternalSourcePageProps
     extends Omit<ExternalSourceBaseProps, 'children'>,
-        ExternalDetailParts {
+        ExternalDetailParts,
+        ExternalListViewProps {
     icon?: ReactElement;
-    /** search and filters of the list, see `ExternalFilterBar` */
-    filters?: ExternalFilterBarProps;
 }
 
 /**
  * Full page of an external source: list with search and filters, detail of the selected
  * item, import into the current project. The data comes from the provider,
- * the source specific parts of the detail from the props.
+ * the source specific parts of the list (filters, cards) and of the detail
+ * from the props.
  */
 export const ExternalSourcePage = ({
     icon = <DataObject fontSize="large" />,
     detailContent,
     detailActions,
     filters,
+    leading,
+    cell,
+    card,
     ...props
 }: ExternalSourcePageProps) => (
     <ExternalSourceBase {...props}>
@@ -51,7 +53,7 @@ export const ExternalSourcePage = ({
             icon={icon}
             detailContent={detailContent}
             detailActions={detailActions}
-            filters={filters}
+            list={{ filters, leading, cell, card }}
         />
     </ExternalSourceBase>
 );
@@ -60,10 +62,10 @@ const ExternalSourceLayout = ({
     icon,
     detailContent,
     detailActions,
-    filters,
+    list,
 }: ExternalDetailParts & {
     icon: ReactElement;
-    filters?: ExternalFilterBarProps;
+    list: ExternalListViewProps;
 }) => {
     const translate = useTranslate();
     const { provider, resource, selected } = useExternalSource();
@@ -103,7 +105,7 @@ const ExternalSourceLayout = ({
                         content={detailContent}
                     />
                 ) : (
-                    <ExternalListView filters={filters} />
+                    <ExternalListView {...list} />
                 )}
             </FlatCard>
         </Container>

@@ -13,4 +13,6 @@ export * from './components/ExternalCard';
 export * from './components/ExternalDetailView';
 export * from './components/ExternalDetailToolbar';
 export * from './components/ExternalLabels';
+export * from './components/ExternalDescription';
+export * from './useExternalCard';
 export * from './externalApiProvider';
