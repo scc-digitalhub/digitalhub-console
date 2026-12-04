@@ -2,33 +2,53 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-import { Box, Chip, Typography } from '@mui/material';
-import { FunctionField, SimpleShowLayout, TextField } from 'react-admin';
+import { ComponentType } from 'react';
+import { Box, Divider, Typography } from '@mui/material';
+import {
+    FunctionField,
+    RaRecord,
+    SimpleShowLayout,
+    TextField,
+} from 'react-admin';
+import { ExternalItem } from '../ExternalSourceProvider';
+import { displayName } from '../utils';
+import { ExternalLabels, ExternalTypeChips } from './ExternalLabels';
 
-const LabelChips = ({ labels }: { labels: string[] }) => (
-    <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 2 }}>
-        {labels.map(label => (
-            <Chip
-                key={label}
-                label={label.split(':')[1]}
-                size="small"
-                sx={{
-                    bgcolor: 'action.selected',
-                    color: 'text.primary',
-                    border: 'none',
-                    height: 24,
-                    fontSize: '0.75rem',
-                }}
-            />
-        ))}
-    </Box>
-);
+/** Common header of the item, then the source specific content. */
+export const ExternalDetailView = ({
+    item,
+    content: DetailContent,
+}: {
+    item: ExternalItem;
+    /** source specific body */
+    content?: ComponentType<{ item: ExternalItem }>;
+}) => {
+    return (
+        <Box
+            sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 3,
+                width: '100%',
+                minWidth: 0,
+                overflowX: 'hidden',
+            }}
+        >
+            <ExternalTypeChips item={item} />
+            <ExternalDetailHeader item={item} />
+            {DetailContent && (
+                <>
+                    <Divider />
+                    <DetailContent item={item} />
+                </>
+            )}
+        </Box>
+    );
+};
 
-export const HubDetailHeader = ({ template }: { template: any }) => {
-    if (!template) return null;
-
-    const displayName = template.metadata?.name || template.name;
-    const labels = template.metadata?.labels || [];
+const ExternalDetailHeader = ({ item }: { item: ExternalItem }) => {
+    const name = displayName(item);
+    const labels = item.metadata?.labels || [];
 
     return (
         <Box sx={{ width: '100%', minWidth: 0 }}>
@@ -42,7 +62,7 @@ export const HubDetailHeader = ({ template }: { template: any }) => {
                     fontSize: '1.5rem',
                 }}
             >
-                {displayName}
+                {name}
             </Typography>
             <Box
                 sx={{
@@ -53,7 +73,7 @@ export const HubDetailHeader = ({ template }: { template: any }) => {
                 }}
             >
                 <SimpleShowLayout
-                    record={template}
+                    record={item as RaRecord}
                     sx={{
                         p: 0,
                         '& .RaLabeled-label': {
@@ -69,7 +89,7 @@ export const HubDetailHeader = ({ template }: { template: any }) => {
                         '& .RaSimpleShowLayout-row': { mb: 2, mt: 0 },
                     }}
                 >
-                    <FunctionField label="Name" render={() => displayName} />
+                    <FunctionField label="Name" render={() => name} />
                     <TextField
                         source="metadata.description"
                         label="Description"
@@ -83,7 +103,9 @@ export const HubDetailHeader = ({ template }: { template: any }) => {
                     {labels.length > 0 && (
                         <FunctionField
                             label="Labels"
-                            render={() => <LabelChips labels={labels} />}
+                            render={() => (
+                                <ExternalLabels labels={labels} mb={2} />
+                            )}
                         />
                     )}
                 </SimpleShowLayout>
