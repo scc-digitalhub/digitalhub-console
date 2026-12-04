@@ -18,9 +18,8 @@ import { StyledTemplate } from '../../common/theme/StyledTemplate';
 import { LabelsField } from '../../common/components/fields/LabelsField';
 import { shorten } from '../../common/utils/helpers';
 import {
-    ExternalCardGrid,
-    ExternalFilterBar,
     ExternalItem,
+    ExternalListView,
     ExternalSourceBase,
     useExternalSource,
 } from '../external';
@@ -51,8 +50,7 @@ export const TemplateSelector = ({
                 // a copy: the form must not alter the cached template
                 onSelect={template => onSelected(structuredClone(template))}
             >
-                <ExternalFilterBar />
-                <ExternalCardGrid
+                <ExternalListView
                     leading={<ScratchCard onClick={() => onSelected(null)} />}
                     cell={<Grid size={{ xs: 12, md: 4 }} />}
                     card={<TemplateCard />}

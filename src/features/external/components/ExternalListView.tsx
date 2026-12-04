@@ -11,23 +11,30 @@ import { useExternalSource } from '../ExternalSourceContext';
 import { ExternalFilterBar, ExternalFilterBarProps } from './ExternalFilterBar';
 import { ExternalCard } from './ExternalCard';
 
-export interface ExternalListViewProps {
+export interface ExternalListViewProps extends ExternalCardGridProps {
     /** search and filters shown above the cards */
     filters?: ExternalFilterBarProps;
 }
 
-/** Filters plus the grid of cards. */
-export const ExternalListView = ({ filters }: ExternalListViewProps) => {
+/**
+ * Filters plus the grid of cards, customized via the grid slots. Without
+ * items the empty message is shown, unless a `leading` card is there.
+ */
+export const ExternalListView = ({
+    filters,
+    ...grid
+}: ExternalListViewProps) => {
     const { total, isPending } = useListContext();
     const { provider } = useExternalSource();
+    const empty = !isPending && total === 0 && !grid.leading;
 
     return (
         <>
             <ExternalFilterBar {...filters} />
-            {!isPending && total === 0 ? (
+            {empty ? (
                 <Empty resource={provider.id} hasCreate={false} />
             ) : (
-                <ExternalCardGrid />
+                <ExternalCardGrid {...grid} />
             )}
         </>
     );
