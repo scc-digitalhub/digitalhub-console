@@ -6,7 +6,7 @@ import { DataGrid, gridClasses, GridColDef } from '@mui/x-data-grid';
 import { enUS, itIT } from '@mui/x-data-grid/locales';
 import { alpha } from '@mui/material';
 import { useLocaleState, useTranslate } from 'react-admin';
-import { Series, valueFormatter } from '../../utils';
+import { getSingleValue, Series, valueFormatter } from '../../utils';
 
 export const ComparisonTable = (props: { values: Series[] }) => {
     const { values } = props;
@@ -40,14 +40,20 @@ export const ComparisonTable = (props: { values: Series[] }) => {
         <div style={{ display: 'flex', flexDirection: 'column' }}>
             <DataGrid
                 columns={columns}
-                rows={values}
+                rows={values.map(s => ({
+                    label: s.label,
+                    data: getSingleValue(s),
+                }))}
                 getRowId={row => row.label}
                 getRowHeight={() => 'auto'}
                 hideFooter
                 localeText={localeText}
                 sx={theme => ({
                     '& .MuiDataGrid-columnHeader': {
-                        backgroundColor: alpha(theme.palette?.primary?.main, 0.12),
+                        backgroundColor: alpha(
+                            theme.palette?.primary?.main,
+                            0.12
+                        ),
                     },
                     '& .MuiDataGrid-columnHeader, .MuiDataGrid-cell': {
                         '&:not(:last-child)': {
