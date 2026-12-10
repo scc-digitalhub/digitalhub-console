@@ -11,11 +11,12 @@ packages), to list, inspect and import or pick them.
 | Data | the one implementation, for any source exposing the external api | `externalApiProvider.ts` |
 | Controller | loading, search, filters, selection, no look | `ExternalSourceBase` |
 | Parts | filter bar, card grid, card parts, detail, toolbar | `components/` |
-| Recipes | list (`ExternalListView`), full page (`ExternalSourcePage`) | `components/` |
+| Recipes | list (`ExternalListView`), list and detail without frame (`ExternalExplorer`), full page (`ExternalSourcePage`) | `components/` |
 
 A source configures the provider (`useExternalApiProvider`) in its own feature
 folder and uses a recipe, passing its specific parts via slots. Nothing
-source specific lives here.
+source specific lives here. A source with a page of its own (ex. tabs) puts
+`ExternalExplorer` inside `ExternalSourceBase`.
 
 ## Slots
 
@@ -42,6 +43,8 @@ Cards are not merged into one configurable card. Share behavior and small
 parts, keep the look in each card:
 
 - `useExternalCard()` → `{ item, isSelected, select }`, no look;
+- `ExternalCardFrame`: the flat bordered frame (selection, click), content
+  free, no options;
 - `ExternalDescription`, `ExternalLabels`, `ExternalTypeChips`: optional parts;
 - `ExternalCard` is the default; another source writes its own card and passes
   it as `card`, without changing this folder.

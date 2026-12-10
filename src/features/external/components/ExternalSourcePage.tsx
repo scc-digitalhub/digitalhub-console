@@ -2,28 +2,23 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-import { ComponentType, ReactElement } from 'react';
+import { ReactElement } from 'react';
 import { useTranslate } from 'react-admin';
 import { Container } from '@mui/material';
 import { DataObject } from '@mui/icons-material';
 import { PageTitle } from '../../../common/components/layout/PageTitle';
 import { FlatCard } from '../../../common/components/layout/FlatCard';
 import { useExternalSource } from '../ExternalSourceContext';
-import { ExternalItem } from '../ExternalSourceProvider';
 import {
     ExternalSourceBase,
     ExternalSourceBaseProps,
 } from './ExternalSourceBase';
-import { ExternalListView, ExternalListViewProps } from './ExternalListView';
-import { ExternalDetailView } from './ExternalDetailView';
-import { ExternalDetailToolbar } from './ExternalDetailToolbar';
-
-export interface ExternalDetailParts {
-    /** body of the detail, below the common header */
-    detailContent?: ComponentType<{ item: ExternalItem }>;
-    /** extra actions in the detail toolbar */
-    detailActions?: ComponentType<{ item: ExternalItem }>;
-}
+import { ExternalListViewProps } from './ExternalListView';
+import {
+    ExternalDetailParts,
+    ExternalExplorerBody,
+    ExternalExplorerToolbar,
+} from './ExternalExplorer';
 
 export interface ExternalSourcePageProps
     extends Omit<ExternalSourceBaseProps, 'children'>,
@@ -68,7 +63,7 @@ const ExternalSourceLayout = ({
     list: ExternalListViewProps;
 }) => {
     const translate = useTranslate();
-    const { provider, resource, selected } = useExternalSource();
+    const { provider, resource } = useExternalSource();
 
     // pages.<source>.title_<resource>, falling back to pages.<source>.title
     const prefix = `pages.${provider.id}`;
@@ -82,12 +77,7 @@ const ExternalSourceLayout = ({
     return (
         <Container maxWidth={false} sx={{ pb: 2, overflowX: 'hidden' }}>
             <PageTitle text={title} secondaryText={subtitle} icon={icon} />
-            {selected && (
-                <ExternalDetailToolbar
-                    item={selected}
-                    actions={detailActions}
-                />
-            )}
+            <ExternalExplorerToolbar detailActions={detailActions} />
             <FlatCard
                 sx={{
                     display: 'flex',
@@ -99,14 +89,7 @@ const ExternalSourceLayout = ({
                     boxSizing: 'border-box',
                 }}
             >
-                {selected ? (
-                    <ExternalDetailView
-                        item={selected}
-                        content={detailContent}
-                    />
-                ) : (
-                    <ExternalListView {...list} />
-                )}
+                <ExternalExplorerBody detailContent={detailContent} {...list} />
             </FlatCard>
         </Container>
     );
