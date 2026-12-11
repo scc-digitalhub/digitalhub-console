@@ -3,14 +3,12 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { useMemo } from 'react';
-import { useCreatePath } from 'react-admin';
 import {
     ExternalSourceProvider,
     FetchJson,
     useExternalApiFetch,
     useExternalApiProvider,
 } from '../external';
-import { createHubImport } from './hubImport';
 import { HubResourceDefinition, useHubResources } from './useHubResources';
 import { useHubUrl } from './useHubUrl';
 
@@ -42,32 +40,22 @@ const adaptStaticCatalog =
 
 /**
  * The hub of the current project, through the external api: items of every
- * resource (from their `type`), imported into the project. Items of an
- * unknown type are listed but can not be imported. Static catalogs are
- * supported as well (see `adaptStaticCatalog`).
+ * resource (from their `type`). Items of an unknown type are listed but can
+ * not be imported (see `useHubImport`). Static catalogs are supported as
+ * well (see `adaptStaticCatalog`).
  */
 export const useHubSource = (): ExternalSourceProvider => {
     const url = useHubUrl();
     const resources = useHubResources();
-    const createPath = useCreatePath();
     const consoleFetch = useExternalApiFetch();
 
     const fetchJson = useMemo(
         () => adaptStaticCatalog(consoleFetch, resources),
         [consoleFetch, resources]
     );
-    const importItem = useMemo(
-        () =>
-            createHubImport(resources, name =>
-                createPath({ resource: name, type: 'list' })
-            ),
-        [resources, createPath]
-    );
-
     return useExternalApiProvider({
         id: 'hub',
         url,
         fetchJson,
-        import: importItem,
     });
 };

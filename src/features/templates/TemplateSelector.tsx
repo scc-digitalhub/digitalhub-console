@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-import { useTranslate } from 'react-admin';
+import { FilterForm, useTranslate } from 'react-admin';
 import {
     Avatar,
     Box,
@@ -16,12 +16,13 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import { StyledTemplate } from '../../common/theme/StyledTemplate';
 import { LabelsField } from '../../common/components/fields/LabelsField';
+import { GridList } from '../../common/components/layout/GridList';
+import { shorten } from '../../common/utils/helpers';
 import {
-    ExternalDescription,
     ExternalItem,
-    ExternalListView,
     ExternalSourceBase,
     useExternalCard,
+    useExternalLabelFilters,
 } from '../external';
 import { useTemplateSource } from './useTemplateSource';
 
@@ -50,14 +51,30 @@ export const TemplateSelector = ({
                 // a copy: the form must not alter the cached template
                 onSelect={template => onSelected(structuredClone(template))}
             >
-                <ExternalListView
-                    leading={<ScratchCard onClick={() => onSelected(null)} />}
-                    cell={<Grid size={{ xs: 12, md: 4 }} />}
-                    card={<TemplateCard />}
-                />
+                <TemplateFilters />
+                <GridList
+                    spacing={2}
+                    linkType={false}
+                    component={<Grid size={{ xs: 12, md: 4 }} />}
+                    create={<ScratchCard onClick={() => onSelected(null)} />}
+                    createPos="start"
+                >
+                    <TemplateCard />
+                </GridList>
             </ExternalSourceBase>
         </Box>
     );
+};
+
+/** filters by label, when the templates have any */
+const TemplateFilters = () => {
+    const labels = useExternalLabelFilters();
+
+    return labels.length > 0 ? (
+        <Box sx={{ mb: 2 }}>
+            <FilterForm filters={labels} />
+        </Box>
+    ) : null;
 };
 
 /** "start from scratch", highlighted as the current choice */
@@ -110,10 +127,14 @@ const TemplateCard = () => {
                     </Box>
                 )}
                 <CardContent>
-                    <ExternalDescription
-                        text={template.metadata?.description}
-                        sx={{ height: '120px', overflowY: 'auto' }}
-                    />
+                    {template.metadata?.description && (
+                        <Typography
+                            variant="body2"
+                            sx={{ height: '120px', overflowY: 'auto' }}
+                        >
+                            {shorten(template.metadata.description, 230)}
+                        </Typography>
+                    )}
                 </CardContent>
             </CardActionArea>
         </StyledTemplate>

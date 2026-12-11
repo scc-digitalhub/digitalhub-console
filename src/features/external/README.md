@@ -1,52 +1,72 @@
 # External sources
 
-Explorer of resources living outside the project (hub, templates, data
-packages), to list, inspect and import or pick them.
+Resources living outside the project (hub, templates, data packages), listed,
+searched and read like any react-admin list. What is done with an item
+(import, fill a form) belongs to who shows the source, not to this folder.
 
 ## Layers
 
-| Layer | What | Where |
-| --- | --- | --- |
-| Data | contract `ExternalSourceProvider` (`list`, `search?`, `get?`, `import?`) | `ExternalSourceProvider.ts` |
-| Data | the one implementation, for any source exposing the external api | `externalApiProvider.ts` |
-| Controller | loading, search, filters, selection, no look | `ExternalSourceBase` |
-| Parts | filter bar, card grid, card parts, detail, toolbar | `components/` |
-| Recipes | list (`ExternalListView`), list and detail without frame (`ExternalExplorer`), full page (`ExternalSourcePage`) | `components/` |
+| Layer      | What                                                                     | Where                       |
+| ---------- | ------------------------------------------------------------------------ | --------------------------- |
+| Data       | contract `ExternalSourceProvider` (`list`, `search?`, `get?`): read only | `ExternalSourceProvider.ts` |
+| Data       | the one implementation, for any source exposing the external api         | `externalApiProvider.ts`    |
+| Controller | loading, search, filters, selection, no look (like `ListBase`)           | `ExternalSourceBase`        |
+| Hooks      | selection, card behavior, filter choices and props                       | `use*.ts(x)`                |
 
-A source configures the provider (`useExternalApiProvider`) in its own feature
-folder and uses a recipe, passing its specific parts via slots. Nothing
-source specific lives here. A source with a page of its own (ex. tabs) puts
-`ExternalExplorer` inside `ExternalSourceBase`.
+`ExternalSourceBase` exposes a react-admin `ListContext` (filtered items,
+`filterValues`, `setFilters`) and an `ExternalSourceContext` (provider,
+`selected`, `setSelected`). Everything else is plain react-admin and console
+components, composed by the source page: no recipes, no option bags.
 
-## Slots
+## Showing a source
 
-| Slot | Type | Contract |
-| --- | --- | --- |
-| `filters` | `{ search?, types?, labels? }` | what the filter bar shows (only labels by default) |
-| `leading` | element | card shown before the items (with it the grid shows also without items) |
-| `cell` | element | wrapper of each card (one per row by default) |
-| `card` | element | card of each item, any look: item and click from `useExternalCard` |
-| `detailContent`, `detailActions` | component `({ item })` | body and extra actions of the detail |
+```tsx
+<ExternalSourceBase provider={useMySource()}>
+    {selected ? (
+        <>
+            <TopToolbar>
+                <Button
+                    label="ra.action.back"
+                    onClick={() => setSelected(null)}
+                />
+                <MyImportButton item={selected} />
+            </TopToolbar>
+            <SimpleShowLayout record={selected}>…</SimpleShowLayout>
+        </>
+    ) : (
+        <>
+            <FilterForm
+                filters={[
+                    <TextInput source="q" alwaysOn />,
+                    ...useExternalLabelFilters(),
+                ]}
+            />
+            <GridList linkType={false} component={<Grid size={{ md: 6 }} />}>
+                <MyCard />
+            </GridList>
+        </>
+    )}
+</ExternalSourceBase>
+```
 
-Elements for what is fixed or reads the record context; components receiving
-`item` for what depends on the selected item.
-
-## Behavior
-
-`onSelect` of `ExternalSourceBase` decides what a click does: without it the
-detail opens (hub), with it the caller gets the item (templates fill the
-create form).
+-   **Filters** are inputs passed to `FilterForm`: `q` searches name and
+    description, `resourceName` the type (`useExternalTypeChoices`), any other
+    source a label category (`useExternalLabelFilters` gives one input each).
+    Multiple choice inputs spread `SELECT_ARRAY_FILTER_PROPS`, as list
+    filters spread `FILTER_INPUT_PROPS`.
+-   **Selection**: `onSelect` of `ExternalSourceBase` decides what a click
+    does: without it the item is selected (detail), with it the caller gets
+    the item (templates fill the create form).
+-   **Import** is an action of the page, like a create: a hook with the
+    mutation and its `onSuccess` / `onError` (ex. `useHubImport`,
+    `useDatapackageImport`) and a button using it.
 
 ## Cards
 
-Cards are not merged into one configurable card. Share behavior and small
-parts, keep the look in each card:
+Each source writes its own card (`HubCard`, `TemplateCard`, `DatasetCard`)
+with MUI and react-admin parts (`StyledTemplate`, `CardActionArea`,
+`ChipField`, `LabelsField`); `useExternalCard()` gives `{ item, isSelected,
+select }` to link it to the selection.
 
-- `useExternalCard()` → `{ item, isSelected, select }`, no look;
-- `ExternalCardFrame`: the flat bordered frame (selection, click), content
-  free, no options;
-- `ExternalDescription`, `ExternalLabels`, `ExternalTypeChips`: optional parts;
-- `ExternalCard` is the default; another source writes its own card and passes
-  it as `card`, without changing this folder.
-
-Avoid adding props to shared parts for a single source: compose instead.
+Add here only what more sources share and has logic of its own: a component
+that only sets options of a react-admin or console one is not added.

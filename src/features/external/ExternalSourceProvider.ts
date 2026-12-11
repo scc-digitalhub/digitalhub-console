@@ -2,19 +2,16 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-import { DataProvider } from 'react-admin';
-
 /**
- * Contract of every external source: a set of resources outside the project
- * (hub catalog, templates, data packages...) that can be listed, searched,
- * described and imported into the current project.
+ * Contract of every external source: a supplier of resources outside the
+ * project (hub catalog, templates, data packages...) that can be listed,
+ * searched and read. Like a data provider it only supplies data: what is
+ * done with an item (import, fill a form...) is up to who uses the source.
  *
  * Sources exposing the external api share one implementation,
  * `createExternalApiProvider`, each with its own url (ex. `useHubSource` in
- * features/hub, `useTemplateSource` in features/templates); the generic
- * explorer (`ExternalSourceBase`, `ExternalSourcePage`) does the rest. The
- * provider carries only data: how an item is shown is decided by the
- * explorer (see `ExternalSourcePage.detailContent`).
+ * features/hub, `useTemplateSource` in features/templates).
+ * `ExternalSourceBase` turns a provider into list and selection contexts.
  */
 export interface ExternalSourceProvider<T extends ExternalItem = ExternalItem> {
     /** source id, also the i18n prefix: `pages.<id>.*` */
@@ -38,15 +35,6 @@ export interface ExternalSourceProvider<T extends ExternalItem = ExternalItem> {
      * it the listed item is used
      */
     get?: (item: T) => Promise<T>;
-    /**
-     * Imports the item into the project and returns the path to show
-     * afterwards, if any. Sources without it (ex. templates) are only used to
-     * pick an item, see `ExternalSourceBase.onSelect`.
-     */
-    import?: (
-        item: T,
-        context: ExternalImportContext
-    ) => Promise<string | void>;
 }
 
 /** A resource of a source, in the common format shown by the explorer. */
@@ -66,11 +54,4 @@ export interface ExternalItem {
         [key: string]: any;
     };
     [key: string]: any;
-}
-
-/** What an import needs to know about the console. */
-export interface ExternalImportContext {
-    /** current project */
-    root: string;
-    dataProvider: DataProvider;
 }

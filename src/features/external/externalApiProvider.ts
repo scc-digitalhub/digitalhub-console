@@ -4,11 +4,7 @@
 
 import { useMemo } from 'react';
 import { useAuthProvider, useResourceDefinitions } from 'react-admin';
-import {
-    ExternalImportContext,
-    ExternalItem,
-    ExternalSourceProvider,
-} from './ExternalSourceProvider';
+import { ExternalItem, ExternalSourceProvider } from './ExternalSourceProvider';
 
 /** GET of a json document */
 export type FetchJson = (url: string) => Promise<any>;
@@ -39,11 +35,6 @@ export interface ExternalApiProviderOptions {
      * listed items (default true)
      */
     remoteSearch?: boolean;
-    /** import of an item, for sources whose items are imported */
-    import?: (
-        item: ExternalItem,
-        context: ExternalImportContext
-    ) => Promise<string | void>;
 }
 
 /**
@@ -65,7 +56,8 @@ export const resourceOfType = (
  *
  * Items have `id`, `name`, `kind`, `type`, `metadata` and `spec`: the
  * resource of each item comes from its `type`.
- * Used by templates, hub and data packages, each with its own url.
+ * Used by templates, hub and data packages, each with its own url. It
+ * only reads: importing an item is up to who uses the source.
  */
 export const createExternalApiProvider = ({
     id,
@@ -74,7 +66,6 @@ export const createExternalApiProvider = ({
     resources,
     fallbackResource,
     remoteSearch = true,
-    import: importItem,
 }: ExternalApiProviderOptions): ExternalSourceProvider => {
     const base = url.replace(/\/$/, '');
     const withResource = (item: ExternalItem): ExternalItem => {
@@ -101,7 +92,6 @@ export const createExternalApiProvider = ({
                       await fetchJson(`${base}/${encodeURIComponent(item.id)}`)
                   )
                 : item,
-        import: importItem,
     };
 };
 
@@ -142,16 +132,14 @@ export type UseExternalApiProviderOptions = Omit<
 };
 
 /**
- * `createExternalApiProvider` with the console fetch and resources. Pass
- * a stable `import` and `fetchJson` (ex. memoized) to keep the provider
- * stable.
+ * `createExternalApiProvider` with the console fetch and resources. Pass a
+ * stable `fetchJson` (ex. memoized) to keep the provider stable.
  */
 export const useExternalApiProvider = ({
     id,
     url,
     fallbackResource,
     remoteSearch,
-    import: importItem,
     fetchJson: customFetch,
 }: UseExternalApiProviderOptions): ExternalSourceProvider => {
     const consoleFetch = useExternalApiFetch();
@@ -168,16 +156,7 @@ export const useExternalApiProvider = ({
                 resources,
                 fallbackResource,
                 remoteSearch,
-                import: importItem,
             }),
-        [
-            id,
-            url,
-            fetchJson,
-            resources,
-            fallbackResource,
-            remoteSearch,
-            importItem,
-        ]
+        [id, url, fetchJson, resources, fallbackResource, remoteSearch]
     );
 };
