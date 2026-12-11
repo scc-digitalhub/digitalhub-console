@@ -17,8 +17,7 @@ import { ModelIcon } from '../../resources/models/icon';
 import { BackButton } from '@dslab/ra-back-button';
 import Spacer from '../../common/components/layout/Spacer';
 import { useState } from 'react';
-import { useGetTemplates } from '../../common/provider/templateProvider';
-import { TemplatesSelector } from '../../common/components/TemplatesSelector';
+import { TemplateSelector, useGetTemplates } from '../../features/templates';
 import { ModelCreate } from '../../resources/models/create/ModelCreate';
 import { ModelCreateForm } from '../../resources/models/create/ModelCreateForm';
 
@@ -26,19 +25,18 @@ export const ModelCreateView = () => {
     const resource = useResourceContext();
     const redirect = useRedirect();
 
-    const { data: templates, isLoading } = useGetTemplates(resource);
+    const { data: templates, isPending } = useGetTemplates(resource);
     const [template, setTemplate] = useState<any | undefined>();
 
     return (
         <Container maxWidth={false} sx={{ pb: 2 }}>
             <CreatePageTitle icon={<ModelIcon fontSize={'large'} />} />
-            {isLoading ? (
+            {isPending ? (
                 <LinearProgress />
             ) : templates && templates.length > 0 && template === undefined ? (
                 <FlatCard sx={{ paddingBottom: '12px' }}>
-                    <TemplatesSelector
-                        templates={templates}
-                        template={template}
+                    <TemplateSelector
+                        resource={resource}
                         onSelected={setTemplate}
                     />
                 </FlatCard>

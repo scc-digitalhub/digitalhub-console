@@ -148,6 +148,12 @@
         "add_direct_success": "Resource added successfully",
         "add_direct_error": "Error adding resource: %{error}"
     },
+    "templates": {
+        "search": {
+            "title": "Name or Description"
+        },
+        "resource_type": "Resource type"
+    },
     "services": {
         "title": "Services",
         "helperText": "Explore and visualize runs exposing a service endpoint"
