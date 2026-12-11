@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { Box, alpha, useTheme } from '@mui/material';
-import { Series, valueFormatter } from '../../utils';
+import { getSingleValue, Series, valueFormatter } from '../../utils';
 import { CounterBadge } from '../../../../common/components/CounterBadge';
 
 export const SingleValue = (props: { values: Series }) => {
@@ -23,7 +23,7 @@ export const SingleValue = (props: { values: Series }) => {
                     }}
                 >
                     <CounterBadge
-                        value={valueFormatter(values.data)}
+                        value={valueFormatter(getSingleValue(values))}
                         color="secondary.main"
                         backgroundColor={bgColor}
                         size="large"

@@ -11,6 +11,9 @@ import { PathResolver, UploadInfo, UploadTargetContext } from './types';
 /**
  * Path resolver for uploads of entity `id` named `name`: the backend returns
  * the file path for a single file, the base path otherwise.
+ * With `extension` the files go in the extension folder of the entity: resolved
+ * via the extension endpoints when the entity exists, via the pre-create folder
+ * of the entity (filenamePrefix, basePathSuffix) when it does not exist yet.
  * Undefined until both id and name are known.
  */
 export const useResolveUploadPath = (params: {
@@ -20,6 +23,7 @@ export const useResolveUploadPath = (params: {
     uploadTarget?: UploadTargetContext;
     filenamePrefix?: string;
     basePathSuffix?: string;
+    extension?: string;
 }): PathResolver | undefined => {
     const {
         id,
@@ -28,6 +32,7 @@ export const useResolveUploadPath = (params: {
         uploadTarget,
         filenamePrefix,
         basePathSuffix,
+        extension,
     } = params;
     const { provider } = useFileContext();
     const { root } = useRootSelector();
@@ -46,6 +51,7 @@ export const useResolveUploadPath = (params: {
             name,
             filenamePrefix,
             basePathSuffix,
+            extension,
         };
         const target = {
             id: targetId,
@@ -57,6 +63,25 @@ export const useResolveUploadPath = (params: {
             context,
             target,
             resolve: async ({ filename }) => {
+                if (context.extension) {
+                    try {
+                        const info: UploadInfo = await provider.upload(
+                            { meta: { root } },
+                            undefined,
+                            {
+                                resource: context.resource,
+                                id: context.id,
+                                extension: context.extension,
+                                filename,
+                            }
+                        );
+                        return info.path;
+                    } catch (error: any) {
+                        //entity not created yet: use its pre-create folder
+                        if (error?.status !== 404) throw error;
+                    }
+                }
+
                 const resolvedFilename = filename
                     ? [filenamePrefix, filename].filter(Boolean).join('/')
                     : undefined;
@@ -95,5 +120,6 @@ export const useResolveUploadPath = (params: {
         targetResource,
         filenamePrefix,
         basePathSuffix,
+        extension,
     ]);
 };

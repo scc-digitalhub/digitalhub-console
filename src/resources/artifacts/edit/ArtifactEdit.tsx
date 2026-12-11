@@ -28,7 +28,10 @@ import { useWatch } from 'react-hook-form';
 import { FlatCard } from '../../../common/components/layout/FlatCard';
 import { FormLabel } from '../../../common/components/layout/FormLabel';
 import { randomId } from '../../../common/utils/helpers';
-import { UploadCoordinatorContext } from '../../../features/files/upload/UploaderContext';
+import {
+    UploadCoordinatorContext,
+    useUploadCoordinator,
+} from '../../../features/files/upload/UploaderContext';
 import { useResolveUploadPath } from '../../../features/files/upload/useResolveUploadPath';
 import { useResourceUploader } from '../../../features/files/upload/useRecordUploader';
 import { PathInput } from '../../../features/files/upload/components/PathInput';
@@ -145,8 +148,10 @@ const ArtifactEditForm = ({
     onMetadataVersionDirty: (dirty: boolean) => void;
 }) => {
     const record = useRecordContext();
+    //uploaded files always go into a new version, created with the uploader id
+    const coordinator = useUploadCoordinator();
     const pathResolver = useResolveUploadPath({
-        id: record?.id == null ? undefined : String(record.id),
+        id: coordinator?.id,
         name: record?.name,
     });
     const kind = useWatch({ name: 'kind' });

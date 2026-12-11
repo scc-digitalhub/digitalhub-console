@@ -39,7 +39,6 @@ export const DataItemSpecStep = ({
     const [kind, setKind] = useState<string | undefined>();
     const [isSpecDirty, setIsSpecDirty] = useState(false);
     const [schema, setSchema] = useState<any>();
-    const path = useWatch({ name: 'path' });
     const schemaProvider = useSchemaProvider();
     const resource = useResourceContext();
 
@@ -63,7 +62,7 @@ export const DataItemSpecStep = ({
     return (
         <>
             <KindChangeGuard
-                isDirty={Boolean(isSpecDirty || !!path)}
+                isDirty={isSpecDirty}
                 onConfirm={nextKind => {
                     setKind(nextKind);
                     onKindChange?.(nextKind);

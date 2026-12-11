@@ -616,6 +616,8 @@
             "description": "",
             "title": "Item"
         },
+        "step": "Step",
+        "time": "Time",
         "title": "Metrics"
     },
     "pods": {

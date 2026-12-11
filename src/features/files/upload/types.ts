@@ -26,6 +26,8 @@ export type ResourceUploadParams = {
     //when missing the backend returns the base path for the entity
     filename?: string;
     name?: string;
+    //extension name: files of the extension of the entity `id`
+    extension?: string;
 };
 
 export type UploadPartParams = {
@@ -38,6 +40,7 @@ export type UploadPartParams = {
 export type ResourceUploadPartParams = {
     resource: string;
     id: string;
+    extension?: string;
     path: string;
     uploadId: string;
     partNumber: number;
@@ -53,6 +56,7 @@ export type CompleteMultipartUploadParams = {
 export type ResourceCompleteMultipartUploadParams = {
     resource: string;
     id: string;
+    extension?: string;
     path: string;
     uploadId: string;
     partList: string[];
@@ -119,6 +123,8 @@ export type PathResolutionContext = {
     name: string;
     filenamePrefix?: string;
     basePathSuffix?: string;
+    //extension name: files go in the extension folder of the entity `id`
+    extension?: string;
 };
 
 export type PathResolver = {

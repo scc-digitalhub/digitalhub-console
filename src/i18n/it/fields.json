@@ -615,6 +615,8 @@
             "description": "",
             "title": "Elemento"
         },
+        "step": "Passo",
+        "time": "Tempo",
         "title": "Metriche"
     },
     "pods": {

@@ -7,6 +7,23 @@ import { fetchUtils } from 'ra-core';
 import { FileProvider } from '../../features/files/FileProvider';
 import { FetchFunction } from './types';
 
+/**
+ * Path of the entity files endpoints: /{resource}/{id}, or for extension files
+ * /{resource}/{id}/extensions/{name} (the parent may be in any state, the
+ * extension may not exist yet)
+ */
+const uploadResourcePath = (params?: {
+    resource: string;
+    id: string;
+    extension?: string;
+}): string => {
+    if (!params) return '';
+    const base = `/${params.resource}/${params.id}`;
+    return params.extension
+        ? `${base}/extensions/${encodeURIComponent(params.extension)}`
+        : base;
+};
+
 const fileProvider = (
     apiUrl: string,
     httpClient: FetchFunction = fetchUtils.fetchJson
@@ -135,10 +152,7 @@ const fileProvider = (
                 prefix = '/-/' + params.meta.root;
             }
 
-            let resourcePath = '';
-            if (resourceUploadParams) {
-                resourcePath = `/${resourceUploadParams.resource}/${resourceUploadParams.id}`;
-            }
+            const resourcePath = uploadResourcePath(resourceUploadParams);
 
             const url = `${apiUrl}${prefix}${resourcePath}/files/upload`;
 
@@ -149,10 +163,13 @@ const fileProvider = (
                     filename: uploadParams.filename,
                 };
             } else if (resourceUploadParams) {
-                query = {
-                    filename: resourceUploadParams.filename,
-                    name: resourceUploadParams.name,
-                };
+                //extension endpoints take the name from the path
+                query = resourceUploadParams.extension
+                    ? { filename: resourceUploadParams.filename }
+                    : {
+                          filename: resourceUploadParams.filename,
+                          name: resourceUploadParams.name,
+                      };
             }
 
             return httpClient(`${url}?${stringify(query)}`, {
@@ -173,10 +190,7 @@ const fileProvider = (
                 prefix = '/-/' + params.meta.root;
             }
 
-            let resourcePath = '';
-            if (resourceUploadParams) {
-                resourcePath = `/${resourceUploadParams.resource}/${resourceUploadParams.id}`;
-            }
+            const resourcePath = uploadResourcePath(resourceUploadParams);
 
             const url = `${apiUrl}${prefix}${resourcePath}/files/multipart/start`;
 
@@ -187,10 +201,13 @@ const fileProvider = (
                     filename: uploadParams.filename,
                 };
             } else if (resourceUploadParams) {
-                query = {
-                    filename: resourceUploadParams.filename,
-                    name: resourceUploadParams.name,
-                };
+                //extension endpoints take the name from the path
+                query = resourceUploadParams.extension
+                    ? { filename: resourceUploadParams.filename }
+                    : {
+                          filename: resourceUploadParams.filename,
+                          name: resourceUploadParams.name,
+                      };
             }
 
             return httpClient(`${url}?${stringify(query)}`, {
@@ -211,10 +228,7 @@ const fileProvider = (
                 prefix = '/-/' + params.meta.root;
             }
 
-            let resourcePath = '';
-            if (resourceUploadParams) {
-                resourcePath = `/${resourceUploadParams.resource}/${resourceUploadParams.id}`;
-            }
+            const resourcePath = uploadResourcePath(resourceUploadParams);
 
             const url = `${apiUrl}${prefix}${resourcePath}/files/multipart/part`;
 
@@ -259,10 +273,7 @@ const fileProvider = (
                 prefix = '/-/' + params.meta.root;
             }
 
-            let resourcePath = '';
-            if (resourceUploadParams) {
-                resourcePath = `/${resourceUploadParams.resource}/${resourceUploadParams.id}`;
-            }
+            const resourcePath = uploadResourcePath(resourceUploadParams);
 
             const url = `${apiUrl}${prefix}${resourcePath}/files/multipart/complete`;
 

@@ -34,7 +34,7 @@ const getChartByMetric = (metric: string, props: any) => {
 
 export const MetricCard = (props: { metric: Metric; comparison: boolean }) => {
     const { metric, comparison } = props;
-    const useChart = metric.series.some(s => Array.isArray(s.data));
+    const useChart = metric.series.some(s => s.data && s.data.length > 1);
 
     const chart = useChart ? (
         getChartByMetric(metric.name, {
