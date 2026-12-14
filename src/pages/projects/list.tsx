@@ -4,6 +4,7 @@
 
 import { useRootSelector } from '@dslab/ra-root-selector';
 import {
+    ListBase,
     TextInput,
     ListView,
     useStore,
@@ -21,7 +22,6 @@ import {
 import yamlExporter from '@dslab/ra-export-yaml';
 import { FlatCard } from '../../common/components/layout/FlatCard';
 import { ListPageTitle } from '../../common/components/layout/PageTitle';
-import { ListBaseLive } from '../../features/notifications/components/ListBaseLive';
 import { ProjectDataTable } from '../../resources/projects/list/ProjectDataTable';
 import { ProjectIcon } from '../../resources/projects/icon';
 
@@ -76,7 +76,7 @@ export const ProjectList = () => {
 
     return (
         <Container maxWidth={false} sx={{ pb: 2 }}>
-            <ListBaseLive
+            <ListBase
                 exporter={yamlExporter}
                 sort={{ field: 'metadata.updated', order: 'DESC' }}
                 storeKey={`${storeKey}.listParams`}
@@ -116,7 +116,7 @@ export const ProjectList = () => {
                         </ListView>
                     </FlatCard>
                 </>
-            </ListBaseLive>
+            </ListBase>
         </Container>
     );
 };

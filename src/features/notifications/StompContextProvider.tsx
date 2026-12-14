@@ -23,7 +23,11 @@ import { Alert } from '@mui/material';
 import { StateColors } from '../../common/components/StateChips';
 import { AuthorizationAwareAuthProvider } from '@dslab/ra-auth-oidc';
 import { useRootSelector } from '@dslab/ra-root-selector';
-import { StompContext, StompClientContext } from './StompContext';
+import {
+    StompContext,
+    StompClientContext,
+    StompConnectionContext,
+} from './StompContext';
 import { localForageStore } from '../../common/provider/localForageStore';
 const store = localForageStore();
 
@@ -65,6 +69,9 @@ export const StompContextProvider = (props: StompContextProviderParams) => {
     const [stompClient, setStompClient] = useState<StompClient | undefined>(
         undefined
     );
+    //bumped on every connect, reset on close: live views subscribe again
+    const [connection, setConnection] = useState<number>(0);
+    const connectionsRef = useRef<number>(0);
     const stompClientRef = useRef<StompClient | null>(null);
     const incomingBufferRef = useRef<any[]>([]);
     const batchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -285,6 +292,14 @@ export const StompContextProvider = (props: StompContextProviderParams) => {
             topics.forEach(t => {
                 stompClientRef.current?.subscribe(t, onReceive);
             });
+            connectionsRef.current += 1;
+            setConnection(connectionsRef.current);
+        };
+
+        //subscriptions end with the connection: Core closes it when the
+        //credentials expire, and the client reconnects with fresh ones
+        stompClientRef.current.onWebSocketClose = () => {
+            setConnection(0);
         };
 
         stompClientRef.current.onStompError = frame => {
@@ -317,9 +332,11 @@ export const StompContextProvider = (props: StompContextProviderParams) => {
 
     return (
         <StompClientContext.Provider value={stompClient}>
-            <StompContext.Provider value={contextValue}>
-                {children}
-            </StompContext.Provider>
+            <StompConnectionContext.Provider value={connection}>
+                <StompContext.Provider value={contextValue}>
+                    {children}
+                </StompContext.Provider>
+            </StompConnectionContext.Provider>
         </StompClientContext.Provider>
     );
 };

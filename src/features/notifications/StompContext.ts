@@ -15,6 +15,16 @@ export const useStompClientContext = () => {
     return useContext(StompClientContext);
 };
 
+// StompConnectionContext: counts the connections, 0 while disconnected.
+// Changes on every (re)connect: subscriptions do not survive a reconnect, so
+// ListBaseLive and ShowBaseLive subscribe again when it changes. Core closes
+// sessions when their credentials expire, and the client reconnects.
+export const StompConnectionContext = createContext<number>(0);
+
+export const useStompConnection = () => {
+    return useContext(StompConnectionContext);
+};
+
 // StompContext: messages + actions. Re-renders on every message flush.
 // Only consumed by NotificationArea.
 interface StompContextValue {

@@ -11,20 +11,31 @@ import {
     useResourceContext,
 } from 'react-admin';
 import { useQueryClient } from '@tanstack/react-query';
-import { useStompClientContext } from '../StompContext';
+import { useRootSelector } from '@dslab/ra-root-selector';
+import { useStompClientContext, useStompConnection } from '../StompContext';
 
 export const ListBaseLive = <RecordType extends RaRecord = any>({
     children,
     ...props
 }: { children: ReactNode } & ListControllerProps<RecordType>) => {
     const resource = useResourceContext(props);
+    const { root } = useRootSelector();
     const queryClient = useQueryClient();
     const client = useStompClientContext();
+    const connection = useStompConnection();
     const subscription = useRef<StompSubscription | null>(null);
 
     useEffect(() => {
-        const topic = `/notifications/${resource}`;
-        if (client && client.connected && queryClient && resource) {
+        //notifications are per project: Core authorizes each project's channel
+        const topic = `/notifications/${root}/${resource}`;
+        if (
+            client &&
+            connection > 0 &&
+            client.connected &&
+            queryClient &&
+            root &&
+            resource
+        ) {
             console.log('subscribing to', topic);
             const callback = message => {
                 const notification = JSON.parse(message.body);
@@ -72,11 +83,15 @@ export const ListBaseLive = <RecordType extends RaRecord = any>({
 
         return () => {
             if (subscription.current !== null) {
-                console.log('unsubscribing from', topic);
-                subscription.current.unsubscribe();
+                //a closed connection already dropped its subscriptions
+                if (client?.connected) {
+                    console.log('unsubscribing from', topic);
+                    subscription.current.unsubscribe();
+                }
+                subscription.current = null;
             }
         };
-    }, [client, queryClient, resource]);
+    }, [client, connection, queryClient, resource, root]);
 
     return <ListBase<RecordType> {...props}>{children}</ListBase>;
 };

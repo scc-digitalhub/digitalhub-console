@@ -11,7 +11,8 @@ import {
     useResourceContext,
 } from 'react-admin';
 import { useQueryClient } from '@tanstack/react-query';
-import { useStompClientContext } from '../StompContext';
+import { useRootSelector } from '@dslab/ra-root-selector';
+import { useStompClientContext, useStompConnection } from '../StompContext';
 import { useParams } from 'react-router-dom';
 
 export const ShowBaseLive = <RecordType extends RaRecord = any>({
@@ -20,8 +21,10 @@ export const ShowBaseLive = <RecordType extends RaRecord = any>({
 }: { children: ReactElement } & ShowControllerProps<RecordType>) => {
     const { id: propsId } = props;
     const resource = useResourceContext(props);
+    const { root } = useRootSelector();
     const queryClient = useQueryClient();
     const client = useStompClientContext();
+    const connection = useStompConnection();
     const subscription = useRef<StompSubscription | null>(null);
     const { id: routeId } = useParams<'id'>();
     const id =
@@ -32,8 +35,17 @@ export const ShowBaseLive = <RecordType extends RaRecord = any>({
             : undefined;
 
     useEffect(() => {
-        const topic = `/notifications/${resource}/${id}`;
-        if (client && client.connected && queryClient && resource && id) {
+        //notifications are per project: Core authorizes each project's channel
+        const topic = `/notifications/${root}/${resource}/${id}`;
+        if (
+            client &&
+            connection > 0 &&
+            client.connected &&
+            queryClient &&
+            root &&
+            resource &&
+            id
+        ) {
             console.log('subscribing to', topic);
             const callback = message => {
                 const notification = JSON.parse(message.body);
@@ -60,11 +72,15 @@ export const ShowBaseLive = <RecordType extends RaRecord = any>({
 
         return () => {
             if (subscription.current !== null) {
-                console.log('unsubscribing from', topic);
-                subscription.current.unsubscribe();
+                //a closed connection already dropped its subscriptions
+                if (client?.connected) {
+                    console.log('unsubscribing from', topic);
+                    subscription.current.unsubscribe();
+                }
+                subscription.current = null;
             }
         };
-    }, [client, id, queryClient, resource]);
+    }, [client, connection, id, queryClient, resource, root]);
 
     return <ShowBase<RecordType> {...props}>{children}</ShowBase>;
 };
