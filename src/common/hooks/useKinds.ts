@@ -9,7 +9,8 @@ import { useSchemaProvider } from '../provider/schemaProvider';
 export const useKinds = (
     props: {
         resource?: string;
-        runtime?: string;
+        //only kinds declaring this parent, as `<ENTITY>:<kind>` (see `ofParent`)
+        of?: string;
     } = {}
 ): string[] | undefined => {
     const resource = useResourceContext(props);
@@ -19,7 +20,7 @@ export const useKinds = (
     useEffect(() => {
         if (schemaProvider && resource) {
             schemaProvider
-                .kinds(resource, props.runtime)
+                .kinds(resource, props.of)
                 .then(res => {
                     if (res) {
                         setKinds(res.sort((a, b) => a.localeCompare(b)));
@@ -27,7 +28,7 @@ export const useKinds = (
                 })
                 .catch(() => {});
         }
-    }, [resource, schemaProvider, props.runtime]);
+    }, [resource, schemaProvider, props.of]);
 
     return kinds;
 };

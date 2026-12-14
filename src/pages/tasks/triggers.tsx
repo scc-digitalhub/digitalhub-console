@@ -20,6 +20,7 @@ import { InspectButton } from '../../common/components/buttons/InspectButton';
 import { RowButtonGroup } from '../../common/components/buttons/RowButtonGroup';
 import { StateChips } from '../../common/components/StateChips';
 import { useGetManySchemas } from '../../common/jsonSchema/schemaController';
+import { ofParent, parentKind } from '../../common/provider/schemaProvider';
 import { DropDownButton } from '../../common/components/buttons/DropdownButton';
 import { TriggerCreate } from '../../resources/triggers/TriggerCreate';
 import { StopButton } from '../../resources/triggers/components/StopButton';
@@ -32,17 +33,17 @@ export const TaskTriggerList = () => {
     const getResourceLabel = useGetResourceLabel();
     const label = getResourceLabel('triggers', 2);
 
-    //TODO remove hardcoded dereference of task/runtime
-    const runtime = record?.kind?.split('+')[0] || '';
-
     const { data: schemas } = useGetManySchemas([
-        { resource: 'tasks', runtime },
-        { resource: 'runs', runtime },
+        { resource: 'tasks' },
+        { resource: 'runs', of: ofParent('task', record?.kind) },
     ]);
 
-    //TODO remove hardcoded dereference of run kind
-    const taskSchema = schemas?.find(s => s.kind == record?.kind);
-    const runSchema = schemas?.find(s => s.kind == record?.kind + ':run');
+    const taskSchema = schemas?.find(
+        s => s.entity === 'TASK' && s.kind == record?.kind
+    );
+    const runSchema = schemas?.find(
+        s => s.entity === 'RUN' && parentKind(s, 'task') == record?.kind
+    );
 
     const taskKey = `${record?.kind}://${record?.project}/${record?.id}`;
     const taskFunction = record?.spec?.function;

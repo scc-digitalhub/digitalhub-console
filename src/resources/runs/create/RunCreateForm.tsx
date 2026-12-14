@@ -14,7 +14,12 @@ import {
 import { StepperToolbar } from '../../../common/components/toolbars/StepperToolbar';
 import { ExtensionsForm } from '../../../features/extensions/components/Form';
 import { useGetExtensions } from '../../../features/extensions/utils';
-import { JSXElementConstructor, ReactElement, useState } from 'react';
+import {
+    JSXElementConstructor,
+    ReactElement,
+    useEffect,
+    useState,
+} from 'react';
 import { useExtensionsSteps } from '../../../features/extensions/steps';
 import { useGetSchemas } from '../../../common/jsonSchema/schemaController';
 import { FunctionStep, RunStep, SummaryStep, TaskStep } from './steps';
@@ -22,6 +27,10 @@ import { Divider } from '@mui/material';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { useFieldObserver } from '../../../common/hooks/useFieldObserver';
 import { pick } from 'lodash';
+import {
+    executableOf,
+    runKindOf,
+} from '../../../common/provider/schemaProvider';
 
 export const RunCreate = (props: {
     task?: string;
@@ -56,23 +65,27 @@ const getTaskKinds = (
     runtime: string | undefined
 ): string[] | undefined =>
     runtime
-        ? taskSchemas?.filter(s => s.runtime === runtime).map(s => s.kind)
+        ? taskSchemas
+              ?.filter(s => executableOf(s)?.kind === runtime)
+              .map(s => s.kind)
         : [];
 
 /**
  * Form-level coordinator: observes spec.function and spec.task, realigning the task
- * with the runtime and keeping `kind` aligned with the task.
+ * with the runtime and keeping `kind` aligned with the run kind of the task.
  * Must be mounted inside the form and outside of steps, as only the active step is mounted.
  */
 const RunCreateCoordinator = (props: {
     runtime?: string;
     task?: string;
+    kind?: string;
     taskSchemas?: any[];
     onTaskChange: (task: string | undefined) => void;
 }) => {
     const {
         runtime: runtimeProp,
         task: taskProp,
+        kind,
         taskSchemas,
         onTaskChange,
     } = props;
@@ -92,14 +105,15 @@ const RunCreateCoordinator = (props: {
     });
 
     useFieldObserver<string | undefined>('spec.task', value => {
-        const task = taskProp ?? kindOf(value);
-        onTaskChange(task);
+        onTaskChange(taskProp ?? kindOf(value));
+    });
 
-        const kind = task ? task + ':run' : undefined;
+    //run kind resolved from the task kind and the run schemas (also once loaded)
+    useEffect(() => {
         if (getValues('kind') !== kind) {
             setValue('kind', kind, { shouldDirty: false });
         }
-    });
+    }, [kind, getValues, setValue]);
 
     return null;
 };
@@ -143,6 +157,7 @@ export const RunCreateForm = (props: { task?: string; runtime?: string }) => {
     const translate = useTranslate();
     const getResourceLabel = useGetResourceLabel();
     const { data: taskSchemas } = useGetSchemas('tasks');
+    const { data: runSchemas } = useGetSchemas('runs');
     //check if any extension is available
     const { data: extensions } = useGetExtensions();
     const contributions = useExtensionsSteps();
@@ -151,7 +166,7 @@ export const RunCreateForm = (props: { task?: string; runtime?: string }) => {
     const [taskKind, setTaskKind] = useState<string>();
 
     const task = taskProp ?? taskKind;
-    const kind = task ? task + ':run' : undefined;
+    const kind = runKindOf(runSchemas, task);
 
     const steps: ReactElement<any, JSXElementConstructor<Step>>[] = [];
 
@@ -216,6 +231,7 @@ export const RunCreateForm = (props: { task?: string; runtime?: string }) => {
                     <RunCreateCoordinator
                         runtime={runtimeProp}
                         task={taskProp}
+                        kind={kind}
                         taskSchemas={taskSchemas}
                         onTaskChange={setTaskKind}
                     />

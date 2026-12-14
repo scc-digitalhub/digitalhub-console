@@ -25,16 +25,54 @@ export const mapType = (resource: string) => {
     return resource.slice(0, -1);
 };
 
+/**
+ * Value of the `of` filter, matching the `@SpecOf` parents of a schema.
+ * ex. `ofParent('function', 'python')` => `FUNCTION:python`
+ */
+export const ofParent = (
+    entity: string,
+    kind?: string | null
+): string | undefined => (kind ? entity.toUpperCase() + ':' + kind : undefined);
+
+/**
+ * Kind of the parent of the given entity declared by a schema.
+ * ex. the task kind of a run schema: `parentKind(runSchema, 'task')`
+ */
+export const parentKind = (
+    schema: Schema | undefined,
+    entity: string
+): string | undefined =>
+    schema?.of?.find(o => o.entity === entity.toUpperCase())?.kind;
+
+/**
+ * Executable (function, workflow...) of a task or run schema: its parent other than the task.
+ * The executable kind is the runtime.
+ */
+export const executableOf = (
+    schema: Schema | undefined
+): SchemaOf | undefined => schema?.of?.find(o => o.entity !== 'TASK');
+
+/**
+ * Run kind for a task kind: the run schema declaring the task kind as parent.
+ */
+export const runKindOf = (
+    runSchemas: Schema[] | undefined,
+    task: string | undefined
+): string | undefined =>
+    task
+        ? runSchemas?.find(s => parentKind(s, 'task') === task)?.kind
+        : undefined;
+
 const schemaProvider = (
     dataProvider: DataProvider,
     prefix: string
 ): SchemaProvider => {
     return {
-        list: (resource, runtime) => {
+        list: (resource, of) => {
             const params = {
                 pagination: { page: 0, perPage: 100 },
                 sort: { field: 'id', order: 'ASC' } as SortPayload,
-                filter: runtime ? { runtime: runtime } : null,
+                filter: of ? { of: of } : null,
             };
             const type = mapType(resource);
             if (!type) {
@@ -67,10 +105,7 @@ const schemaProvider = (
 };
 
 export type SchemaProvider<ResourceType extends string = string> = {
-    list: (
-        resource: ResourceType,
-        runtime?: string
-    ) => Promise<GetListResult<any>>;
+    list: (resource: ResourceType, of?: string) => Promise<GetListResult<any>>;
 
     get: (resource: ResourceType, kind: string) => Promise<GetOneResult<any>>;
 };
@@ -78,8 +113,8 @@ export type SchemaProvider<ResourceType extends string = string> = {
 interface SchemaProviderContextValue {
     provider: SchemaProvider | undefined;
     schemas: any | null;
-    kinds: (resource: string, runtime?: string) => Promise<string[] | null>;
-    list: (resource: string, runtime?: string) => Promise<any[]>;
+    kinds: (resource: string, of?: string) => Promise<string[] | null>;
+    list: (resource: string, of?: string) => Promise<any[]>;
     get: (resource: string, kind: string) => Promise<any>;
 }
 
@@ -89,7 +124,13 @@ export type Schema = {
     schema: RJSFSchema | object | string;
     uiSchema?: UiSchema | object | string;
     id?: string;
-    runtime?: string;
+    //parents declared with @SpecOf, ex. [{entity: 'TASK', kind: 'python+job'}, {entity: 'FUNCTION', kind: 'python'}]
+    of?: SchemaOf[];
+};
+
+export type SchemaOf = {
+    entity: string;
+    kind: string;
 };
 
 export const SchemaProviderContext = createContext<
@@ -171,17 +212,14 @@ export const ResourceSchemaProvider = (props: ResourceSchemaProviderParams) => {
         //TODO cleanup
         let _cache = cache.current;
 
-        const list = async (
-            resource: string,
-            runtime?: string
-        ): Promise<any[]> => {
-            const k = '_' + (runtime ? resource + '.' + runtime : resource);
+        const list = async (resource: string, of?: string): Promise<any[]> => {
+            const k = '_' + (of ? resource + '.' + of : resource);
             if (!(resource in definitions)) {
                 return [];
             }
 
             if (!(k in _cache)) {
-                const res = await finalProvider.list(resource, runtime);
+                const res = await finalProvider.list(resource, of);
                 if (res.data) {
                     _cache[k] = [...res.data];
                 }
@@ -215,12 +253,12 @@ export const ResourceSchemaProvider = (props: ResourceSchemaProviderParams) => {
 
         const kinds = async (
             resource: string,
-            runtime?: string
+            of?: string
         ): Promise<string[]> => {
             if (!(resource in definitions)) {
                 return [];
             }
-            const schemas = await list(resource, runtime);
+            const schemas = await list(resource, of);
             if (schemas == null) {
                 return [];
             }

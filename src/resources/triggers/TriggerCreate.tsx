@@ -24,6 +24,7 @@ import { StepperToolbar } from '../../common/components/toolbars/StepperToolbar'
 import { useKinds } from '../../common/hooks/useKinds';
 import { useGetSchemas } from '../../common/jsonSchema/schemaController';
 import { Divider } from '@mui/material';
+import { executableOf, runKindOf } from '../../common/provider/schemaProvider';
 
 export const TriggerCreate = (props: {
     kind?: string;
@@ -55,6 +56,7 @@ export const TriggerCreateForm = (props: {
     const kindSchemas = useKinds({ resource: 'triggers' });
     const kinds = kindSchemas ? kindSchemas.map(s => ({ id: s, name: s })) : [];
     const { data: taskSchemas } = useGetSchemas('tasks');
+    const { data: runSchemas } = useGetSchemas('runs');
 
     const [kind, setKind] = useState<string | undefined>(kindProps);
     const [runtime, setRuntime] = useState<string | undefined>(runtimeProp);
@@ -63,7 +65,7 @@ export const TriggerCreateForm = (props: {
     const tasks =
         taskSchemas && runtime
             ? taskSchemas
-                  .filter(s => s.runtime === runtime)
+                  .filter(s => executableOf(s)?.kind === runtime)
                   .map(s => ({ id: s.kind, name: s.kind }))
             : [];
 
@@ -100,7 +102,7 @@ export const TriggerCreateForm = (props: {
             />
         </StepperForm.Step>,
         <StepperForm.Step key="run" label={getResourceLabel('runs', 1)}>
-            <RunStep task={task} kind={task ? task + ':run' : undefined} />
+            <RunStep task={task} kind={runKindOf(runSchemas, task)} />
         </StepperForm.Step>,
         <StepperForm.Step
             key="summary"

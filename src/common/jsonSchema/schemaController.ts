@@ -8,7 +8,7 @@ import { useRecordContext, useResourceContext } from 'react-admin';
 
 export const useGetSchemas = (
     resource?: string,
-    runtime?: string
+    of?: string
 ): { data?: any[]; isLoading?: boolean; error?: any } => {
     const schemaProvider = useSchemaProvider();
     const [schemas, setSchemas] = useState<any[]>();
@@ -21,14 +21,14 @@ export const useGetSchemas = (
         if (schemaProvider && resourceName) {
             isLoading.current = true;
             schemaProvider
-                .list(resourceName, runtime)
+                .list(resourceName, of)
                 .then(res => {
                     setSchemas(res || []);
                     isLoading.current = false;
                 })
                 .catch(e => (error.current = e));
         }
-    }, [resourceName, runtime]);
+    }, [resourceName, of]);
 
     return {
         data: schemas,
@@ -89,9 +89,7 @@ export const useGetManySchemas = (
     useEffect(() => {
         if (schemaProvider) {
             isLoading.current = true;
-            Promise.all(
-                kinds.map(k => schemaProvider.list(k.resource, k.runtime))
-            )
+            Promise.all(kinds.map(k => schemaProvider.list(k.resource, k.of)))
                 .then(lists => {
                     setSchemas(lists ? lists.flat() : []);
                     isLoading.current = false;
@@ -109,5 +107,6 @@ export const useGetManySchemas = (
 
 export type GetManySchemaParams = {
     resource: string;
-    runtime?: string;
+    //only kinds declaring this parent, as `<ENTITY>:<kind>` (see `ofParent`)
+    of?: string;
 };

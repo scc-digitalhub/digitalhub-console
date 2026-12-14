@@ -13,6 +13,7 @@ import { transformExtensionPaths } from '../../../features/extensions/utils';
 import { useState } from 'react';
 import { randomId } from '../../../common/utils/helpers';
 import { DialogWrapper } from '../../../common/components/DialogWrapper';
+import { executableOf } from '../../../common/provider/schemaProvider';
 
 export const CloneButton = props => {
     const translate = useTranslate();
@@ -21,19 +22,21 @@ export const CloneButton = props => {
     const task = taskParser(record?.spec?.task);
     const [id, setId] = useState(randomId);
 
-    //TODO remove hardcoded dereference of task/runtime
-    const runtime = task?.kind?.split('+')[0] || '';
-
     const { data: schemas } = useGetManySchemas([
-        { resource: 'tasks', runtime },
-        { resource: 'runs', runtime },
+        { resource: 'tasks' },
+        { resource: 'runs' },
     ]);
 
     if (record === undefined) return null;
 
     //filter run and task schema
-    const runSchema = schemas?.find(s => s.kind == record?.kind);
-    const taskSchema = schemas?.find(s => s.kind == task?.kind);
+    const runSchema = schemas?.find(
+        s => s.entity === 'RUN' && s.kind == record?.kind
+    );
+    const taskSchema = schemas?.find(
+        s => s.entity === 'TASK' && s.kind == task?.kind
+    );
+    const runtime = executableOf(taskSchema)?.kind;
 
     const taskKey = `${task.kind}://${task.project}/${task.id}`;
     const taskFunction = record?.spec?.function;

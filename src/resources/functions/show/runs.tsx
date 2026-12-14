@@ -45,6 +45,7 @@ import { StopButton } from '../../runs/components/StopButton';
 import { CreateInDialogButton } from '@dslab/ra-dialog-crud';
 import { RunCreate } from '../../runs/create/RunCreateForm';
 import { useGetManySchemas } from '../../../common/jsonSchema/schemaController';
+import { ofParent, parentKind } from '../../../common/provider/schemaProvider';
 import { Spacer } from '../../../common/components/layout/Spacer';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import { CloneButton } from '../../runs/components/CloneButton';
@@ -79,10 +80,11 @@ export const RunListView = props => {
 
     const [tasks, setTasks] = useState<any[]>([]);
 
-    const kinds = useKinds({ resource: 'runs', runtime });
+    const of = ofParent('function', runtime);
+    const kinds = useKinds({ resource: 'runs', of });
     const { data: schemas } = useGetManySchemas([
-        { resource: 'tasks', runtime },
-        { resource: 'runs', runtime },
+        { resource: 'tasks', of },
+        { resource: 'runs', of },
     ]);
 
     useEffect(() => {
@@ -167,13 +169,18 @@ export const RunListView = props => {
     const buttons = useMemo(() => {
         if (record && kinds) {
             return kinds.map(kind => {
-                const tk = kind.substring(0, kind.indexOf(':'));
+                const runSchema = schemas?.find(
+                    s => s.entity === 'RUN' && s.kind == kind
+                );
+                const tk = parentKind(runSchema, 'task') || '';
                 const task = tasks?.find(t => t.kind == tk) || {
                     kind: tk,
                     project: record.project,
                     spec: {},
                 };
-                const taskSchema = schemas?.find(s => s.kind == task.kind);
+                const taskSchema = schemas?.find(
+                    s => s.entity === 'TASK' && s.kind == task.kind
+                );
 
                 //kind or full reference
                 const taskKey = task.id
@@ -199,7 +206,7 @@ export const RunListView = props => {
                         ...r,
                         ...transformExtensionPaths(r),
                         project: record.project,
-                        kind: task.kind + ':run',
+                        kind: kind,
                         spec: {
                             //copy the run spec  (using form)
                             ...r.spec,
