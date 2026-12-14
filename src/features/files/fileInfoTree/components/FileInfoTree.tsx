@@ -29,6 +29,45 @@ const DefaultTitle = () => {
     );
 };
 
+const FILE_INFO_PAGE_SIZE = 100;
+//guard against servers reporting wrong page info
+const FILE_INFO_MAX_PAGES = 100;
+
+/**
+ * Read all the pages of the file info of a resource.
+ * Resolves to null when the resource has no file info.
+ */
+const getAllFileInfo = async (
+    getFileInfo: ReturnType<typeof useGetFileInfo>,
+    resource: string,
+    id: string
+): Promise<FileInfo[] | null> => {
+    const files: FileInfo[] = [];
+    for (let page = 0; page < FILE_INFO_MAX_PAGES; page++) {
+        const res: any = await getFileInfo({
+            resource,
+            id,
+            page,
+            size: FILE_INFO_PAGE_SIZE,
+        });
+        if (!res?.data) {
+            return page === 0 ? null : files;
+        }
+        files.push(...res.data);
+
+        const total = res.totalElements ?? res.total;
+        //stop on the last page, on an empty page or when all are read
+        if (
+            res.data.length === 0 ||
+            res.last !== false ||
+            (total !== undefined && files.length >= total)
+        ) {
+            break;
+        }
+    }
+    return files;
+};
+
 const DefaultNoContent = <EmptyMessage message="fields.info.empty" />;
 
 export const FileInfoTree = (props: {
@@ -77,13 +116,10 @@ export const FileInfoTree = (props: {
                 setData(record.status.files);
                 isLoading.current = false;
             } else {
-                getFileInfo({
-                    resource: resource || '',
-                    id: record.id as string,
-                })
+                getAllFileInfo(getFileInfo, resource || '', record.id as string)
                     .then(data => {
-                        if (data?.data) {
-                            setData(data.data);
+                        if (data) {
+                            setData(data);
                             isLoading.current = false;
                         } else {
                             notify('ra.message.not_found', {

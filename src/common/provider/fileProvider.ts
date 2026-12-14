@@ -113,12 +113,14 @@ const fileProvider = (
             }
 
             let resourcePath = '';
+            let queryParams = {};
             if (resourceFileInfoParams) {
-                resourcePath = `/${resourceFileInfoParams.resource}/${resourceFileInfoParams.id}`;
+                const { resource, id, ...paging } = resourceFileInfoParams;
+                resourcePath = `/${resource}/${id}`;
+                queryParams = { ...paging };
             }
 
             let query = '';
-            let queryParams = {};
             if (fileInfoParams) {
                 queryParams = { ...fileInfoParams };
             }

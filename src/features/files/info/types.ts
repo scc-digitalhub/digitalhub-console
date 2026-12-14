@@ -19,6 +19,9 @@ export type FileInfoParams = {
 export type ResourceFileInfoParams = {
     resource: string;
     id: string;
+    //page number, starting from zero
+    page?: number;
+    size?: number;
 };
 export interface GetListResult {
     data: FileInfo[];

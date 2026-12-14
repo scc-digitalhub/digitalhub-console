@@ -44,7 +44,6 @@ export const MyRefreshTokens = () => {
                     storeKey={false}
                     actions={false}
                     disableSyncWithLocation
-                    pagination={false}
                 >
                     <Datagrid bulkActionButtons={false}>
                         <TextField

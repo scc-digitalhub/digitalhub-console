@@ -71,7 +71,6 @@ export const MyPersonalTokens = () => {
                     actions={<PersonalTokensToolbar />}
                     empty={false}
                     disableSyncWithLocation
-                    pagination={false}
                 >
                     <Datagrid bulkActionButtons={false}>
                         <TextField

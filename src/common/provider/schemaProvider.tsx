@@ -63,28 +63,42 @@ export const runKindOf = (
         ? runSchemas?.find(s => parentKind(s, 'task') === task)?.kind
         : undefined;
 
+const SCHEMA_PAGE_SIZE = 100;
+//guard against servers reporting wrong page info
+const SCHEMA_MAX_PAGES = 50;
+
 const schemaProvider = (
     dataProvider: DataProvider,
     prefix: string
 ): SchemaProvider => {
     return {
-        list: (resource, of) => {
-            const params = {
-                pagination: { page: 0, perPage: 100 },
-                sort: { field: 'id', order: 'ASC' } as SortPayload,
-                filter: of ? { of: of } : null,
-            };
+        list: async (resource, of) => {
             const type = mapType(resource);
             if (!type) {
-                return Promise.reject(new Error('invalid type ' + resource));
+                throw new Error('invalid type ' + resource);
             }
             const key = prefix ? prefix + '/' + type : type;
-            return dataProvider.getList(key, params).then(res => {
-                if (res.data) {
-                    res.data.forEach(schema => preprocessSchema(schema));
+
+            //schemas are served as pages: read all of them
+            const data: any[] = [];
+            let total = 0;
+            for (let page = 1; page <= SCHEMA_MAX_PAGES; page++) {
+                const res = await dataProvider.getList(key, {
+                    pagination: { page, perPage: SCHEMA_PAGE_SIZE },
+                    sort: { field: 'id', order: 'ASC' } as SortPayload,
+                    filter: of ? { of: of } : null,
+                });
+                const content = res.data || [];
+                data.push(...content);
+                total = res.total ?? data.length;
+                //stop on the last page, on an empty page or when all are read
+                if (content.length < SCHEMA_PAGE_SIZE || data.length >= total) {
+                    break;
                 }
-                return res;
-            });
+            }
+
+            data.forEach(schema => preprocessSchema(schema));
+            return { data, total };
         },
 
         get: (resource, kind) => {
