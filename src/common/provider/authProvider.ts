@@ -5,8 +5,9 @@
 import {
     AuthorizationAwareAuthProvider,
     OidcConfiguration,
-    OidcAuthProvider as RaOidcAuthProvider,
+    UserStoreTypes,
 } from '@dslab/ra-auth-oidc';
+import { User, UserManager, WebStorageStateStore } from 'oidc-client-ts';
 import { useMemo } from 'react';
 import {
     Identifier,
@@ -59,34 +60,142 @@ const refreshUser = (provider: AuthProvider, loginUrl: string) => {
         });
 };
 
+/**
+ * Login flows published by the issuer (well-known metadata):
+ * authorization code = login button + redirect + callback,
+ * password = username/password form posted to the token endpoint.
+ */
+export type LoginFlows = {
+    code: boolean;
+    password: boolean;
+};
+
+export type OidcAwareAuthProvider = AuthorizationAwareAuthProvider & {
+    getLoginFlows: () => Promise<LoginFlows>;
+};
+
+/**
+ * OpenID Connect provider for the core token server, on a single user manager
+ * (oidc-client-ts). The login flows are those published by the issuer
+ * metadata (well-known):
+ * - authorization code: `login()` redirects, `handleCallback()` completes
+ * - password: `login({ username, password })` posts to the token endpoint
+ * Expired access tokens are renewed with the refresh token, when available.
+ */
 export const OidcAuthProvider = (
     props: OidcConfiguration & {
         loginUrl: string;
         logoutTo: string;
     }
-): AuthorizationAwareAuthProvider => {
-    const { loginUrl, logoutTo } = props;
-    const provider = RaOidcAuthProvider(props);
+): OidcAwareAuthProvider => {
+    const {
+        issuer,
+        clientId,
+        scope = 'openid',
+        loadUserInfo = true,
+        store = UserStoreTypes.LocalStorage,
+        redirectUrl = `${window.location.origin}/auth-callback`,
+        loginUrl,
+        logoutTo,
+    } = props;
 
-    return {
-        ...provider,
-        handleCallback: async () => {
-            if (!provider.handleCallback) {
-                return Promise.reject();
-            }
-            return provider
-                .handleCallback()
-                .then(() => {
-                    return refreshUser(provider, loginUrl);
-                })
-                .then(user => {
-                    return Promise.resolve();
+    const userManager = new UserManager({
+        authority: issuer,
+        client_id: clientId,
+        redirect_uri: redirectUrl,
+        scope,
+        loadUserInfo,
+        userStore: new WebStorageStateStore({
+            store:
+                store === UserStoreTypes.LocalStorage
+                    ? window.localStorage
+                    : window.sessionStorage,
+        }),
+        ...(props.issuerUrl && { metadataUrl: props.issuerUrl }),
+        ...(props.display && { display: props.display }),
+        ...(props.prompt && { prompt: props.prompt }),
+        //renewal on demand (see getUser), never on timers
+        automaticSilentRenew: false,
+    });
+
+    //refresh tokens are single use: share one renewal among concurrent callers
+    let pendingRenew: Promise<User | null> | null = null;
+    const renew = (): Promise<User | null> => {
+        if (!pendingRenew) {
+            pendingRenew = userManager
+                .signinSilent()
+                .catch(() => null)
+                .finally(() => {
+                    pendingRenew = null;
                 });
+        }
+        return pendingRenew;
+    };
+
+    //current user, renewed when the access token is expired
+    const getUser = async (): Promise<User | null> => {
+        const user = await userManager.getUser();
+        if (user && user.expired) {
+            return user.refresh_token ? renew() : null;
+        }
+        return user;
+    };
+
+    const provider: OidcAwareAuthProvider = {
+        getLoginFlows: async () => {
+            const metadata = await userManager.metadataService.getMetadata();
+            const grants = metadata.grant_types_supported;
+            return {
+                code:
+                    !!metadata.authorization_endpoint &&
+                    (!grants || grants.includes('authorization_code')),
+                password: !!grants && grants.includes('password'),
+            };
+        },
+        login: async (params: any) => {
+            if (params?.username || params?.password) {
+                //password flow: credentials exchanged at the token endpoint
+                try {
+                    await userManager.signinResourceOwnerCredentials({
+                        username: params.username,
+                        password: params.password,
+                    });
+                } catch (e) {
+                    throw new Error('ra.auth.sign_in_error');
+                }
+                await refreshUser(provider, loginUrl);
+                return;
+            }
+
+            //authorization code flow: redirect, completed in handleCallback
+            return userManager.signinRedirect();
+        },
+        handleCallback: async () => {
+            const user = await userManager.signinRedirectCallback();
+            await userManager.storeUser(user);
+            await refreshUser(provider, loginUrl);
+        },
+        getAuthorization: async () => {
+            const user = await getUser();
+            if (!user) {
+                throw new Error('missing access token');
+            }
+            return 'Bearer ' + user.access_token;
         },
         refreshUser: () => refreshUser(provider, loginUrl),
-        checkError: error => {
+        checkAuth: async () => {
+            if (!(await getUser())) {
+                throw new Error('ra.auth.auth_check_error');
+            }
+        },
+        checkError: async error => {
             const status = error.status;
             if (status === 401) {
+                //the access token may be expired: try once to renew it
+                const user = await userManager.getUser();
+                if (user?.refresh_token && (await renew())) {
+                    return;
+                }
                 return Promise.reject();
             }
             if (status === 403) {
@@ -95,54 +204,36 @@ export const OidcAuthProvider = (
                     message: 'ra.notification.not_authorized',
                 });
             }
-            return Promise.resolve();
         },
-        logout: (params: any) => {
-            return provider.logout(params).then(() => {
-                return logoutTo;
-            });
+        logout: async () => {
+            sessionStorage.removeItem('user');
+            await userManager.removeUser();
+            return logoutTo;
         },
         getIdentity: async () => {
-            if (!provider.getIdentity) {
-                return Promise.reject();
-            }
-            return provider
-                .getIdentity()
-                .then(identity => {
-                    const u = sessionStorage.getItem('user');
-                    if (!u) {
-                        return refreshUser(provider, loginUrl);
-                    } else {
-                        return JSON.parse(u) as BasicUser;
-                    }
-                })
-                .then(user => {
-                    const id = user.username;
-                    const fullName = user.username;
-                    const avatar = '';
-
-                    return Promise.resolve({ id, fullName, avatar });
-                });
-        },
-        getPermissions: () => {
             const u = sessionStorage.getItem('user');
-            if (u) {
-                const user = JSON.parse(u) as BasicUser;
-
-                //check if expired
-                const now = Date.now();
-                if (user.updatedAt && now - user.updatedAt > 30 * 1000) {
-                    return refreshUser(provider, loginUrl).then(usr => {
-                        return Promise.resolve(usr.permissions);
-                    });
-                }
-
-                return Promise.resolve(user.permissions);
-            } else {
-                return Promise.reject(new Error('missing identity'));
+            const user = u
+                ? (JSON.parse(u) as BasicUser)
+                : await refreshUser(provider, loginUrl);
+            return { id: user.username, fullName: user.username, avatar: '' };
+        },
+        getPermissions: async () => {
+            const u = sessionStorage.getItem('user');
+            if (!u) {
+                throw new Error('missing identity');
             }
+            const user = JSON.parse(u) as BasicUser;
+            //permissions depend on project shares: refresh them periodically
+            if (user.updatedAt && Date.now() - user.updatedAt > 30 * 1000) {
+                return refreshUser(provider, loginUrl).then(
+                    usr => usr.permissions
+                );
+            }
+            return user.permissions;
         },
     };
+
+    return provider;
 };
 
 export const BasicAuthProvider = (props: {

@@ -18,6 +18,10 @@
         "noLineage": "Nessuna informazione disponibile sulla genealogia",
         "noExpansion": "Non ci sono altre relazioni da mostrare"
     },
+    "login": {
+        "no_methods": "Nessun metodo di accesso disponibile. Contatta l'amministratore.",
+        "unreachable": "Impossibile contattare il server di autenticazione. Riprova più tardi."
+    },
     "logs": {
         "no_logs_to_show": "Nessun log da mostrare"
     },
