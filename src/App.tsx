@@ -164,7 +164,6 @@ import MyTrinoApp from './features/sql/components/MyTrinoApp';
 import { HubProjectImport } from './features/hub/components/HubProjectImport';
 import { TutorialsPage } from './features/tutorials/components/TutorialsPage';
 import { LogsView } from './pages/logs/LogsView';
-import { ResourceTemplateProvider } from './common/provider/templateProvider';
 import { AdminView } from './common/components/AdminView';
 import { ProjectList } from './pages/projects/list';
 
@@ -202,27 +201,21 @@ const CoreApp = () => {
                                 dataProvider={dataProvider}
                                 resource="schemas"
                             >
-                                <ResourceTemplateProvider
-                                    dataProvider={dataProvider}
+                                <StompContextProvider
+                                    authProvider={authProvider}
+                                    websocketUrl={WEBSOCKET_URL}
+                                    topics={['/user/notifications/runs']}
                                 >
-                                    <StompContextProvider
-                                        authProvider={authProvider}
-                                        websocketUrl={WEBSOCKET_URL}
-                                        topics={['/user/notifications/runs']}
+                                    <HttpClientContextProvider
+                                        httpClientProvider={httpClientProvider}
                                     >
-                                        <HttpClientContextProvider
-                                            httpClientProvider={
-                                                httpClientProvider
-                                            }
+                                        <FileContextProvider
+                                            fileProvider={fileProvider}
                                         >
-                                            <FileContextProvider
-                                                fileProvider={fileProvider}
-                                            >
-                                                <AdminUIWithExtensions />
-                                            </FileContextProvider>
-                                        </HttpClientContextProvider>
-                                    </StompContextProvider>
-                                </ResourceTemplateProvider>
+                                            <AdminUIWithExtensions />
+                                        </FileContextProvider>
+                                    </HttpClientContextProvider>
+                                </StompContextProvider>
                             </ResourceSchemaProvider>
                         </SearchContextProvider>
                     </ConsoleExtensionRegistryProvider>

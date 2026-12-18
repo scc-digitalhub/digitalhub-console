@@ -2,166 +2,202 @@
 //
 // SPDX-License-Identifier: Apache-2.0
 
-import { useEffect, useMemo, useState } from 'react';
-import { ListContextProvider, useList } from 'react-admin';
-import { HubLayout } from './HubLayout';
-import { useHubResources } from '../useHubResources';
+import {
+    Button,
+    ChipField,
+    FilterForm,
+    RecordContextProvider,
+    SelectArrayInput,
+    SimpleShowLayout,
+    TextField,
+    TextInput,
+    TopToolbar,
+    useTranslate,
+} from 'react-admin';
+import { Box, Container, Divider, Stack, Typography } from '@mui/material';
+import { ArrowBack, DataObject } from '@mui/icons-material';
+import { PageTitle } from '../../../common/components/layout/PageTitle';
+import { FlatCard } from '../../../common/components/layout/FlatCard';
+import { GridList } from '../../../common/components/layout/GridList';
+import { Empty } from '../../../common/components/layout/Empty';
+import { LabelsField } from '../../../common/components/fields/LabelsField';
+import {
+    ExternalItem,
+    SELECT_ARRAY_FILTER_PROPS,
+    displayName,
+    ExternalSourceBase,
+    useExternalLabelFilters,
+    useExternalSource,
+    useExternalTypeChoices,
+} from '../../external';
+import { useHubSource } from '../useHubSource';
+import { HubReadme } from './HubReadme';
+import { HubDetailActions } from './HubDetailActions';
+import { HubImportButton } from './HubImportButton';
+import { HubCard } from './HubCard';
 
-//load catalog url from env variable, with fallback to globalThis for older react-scripts versions that don't support env variables starting with REACT_APP
-const CATALOG_URL: string =
-    (globalThis as any).REACT_APP_HUB_CATALOG_URL ||
-    (process.env.REACT_APP_HUB_CATALOG_URL as string);
-
-const extractFilters = (items: any[]): Record<string, string[]> => {
-    const filters: Record<string, Set<string>> = {};
-    items.forEach(item => {
-        (item.metadata?.labels || []).forEach((label: string) => {
-            const [key, value] = label.split(':');
-            if (key && value) {
-                if (!filters[key]) filters[key] = new Set();
-                filters[key].add(value);
-            }
-        });
-    });
-    return Object.fromEntries(
-        Object.entries(filters).map(([k, v]) => [k, Array.from(v)])
-    );
-};
-//type of resource passed as prop to filter by type and show/hide type filter
 interface HubPageProps {
+    /** show only the items of a resource type */
     resource?: string;
 }
 
-export const HubPage = ({ resource: resourceName }: HubPageProps) => {
-    const [filterValues, setFilterValues] = useState<Record<string, any>>({});
-    const [selectedTemplate, setSelectedTemplate] = useState<any | null>(null);
-    const [catalogData, setCatalogData] = useState<any>(null);
+/** The hub of the project: browse the items, then import them. */
+export const HubPage = ({ resource }: HubPageProps) => {
+    const provider = useHubSource();
 
-    const hubResources = useHubResources();
-    const currentResource = useMemo(
-        () => hubResources.find(r => r.name === resourceName) ?? null,
-        [hubResources, resourceName]
-    );
-    //download the catalog only once
-    useEffect(() => {
-        fetch(CATALOG_URL)
-            .then(res => res.json())
-            .then(data => setCatalogData(data))
-            .catch(err => console.error('Failed to load catalog:', err));
-    }, []);
-    //prepare the list of items to show based on the catalog and
-    //the selected resource type, adding the resourceName as property to each item for easier filtering later
-    //if resourceName is not specified, show all items from all types
-    const fullItems = useMemo(() => {
-        if (!catalogData?.catalog) return [];
-
-        if (currentResource) {
-            return (catalogData.catalog[currentResource.catalogKey] || []).map(
-                (item: any) => ({
-                    ...item,
-                    resourceName: currentResource.name,
-                    catalogKey: currentResource.catalogKey,
-                })
-            );
-        }
-
-        return hubResources.flatMap(res =>
-            (catalogData.catalog[res.catalogKey] || []).map((item: any) => ({
-                ...item,
-                resourceName: res.name,
-                catalogKey: res.catalogKey,
-            }))
-        );
-    }, [catalogData, currentResource, hubResources]);
-    //filter items based on search query, resource type filter and other label filters
-    //useMemo for performance optimization, so that filtering is only recalculated when fullItems or filterValues change
-    const filteredItems = useMemo(() => {
-        return fullItems.filter(item => {
-            const searchLower = (filterValues.q || '').toLowerCase();
-            if (
-                searchLower &&
-                ![
-                    item.metadata?.name,
-                    item.metadata?.description,
-                    item.name,
-                ].some(field =>
-                    (field || '').toLowerCase().includes(searchLower)
-                )
-            )
-                return false;
-            if (filterValues.resourceName?.length > 0) {
-                if (!filterValues.resourceName.includes(item.resourceName))
-                    return false;
-            }
-            const activeCats = Object.keys(filterValues).filter(
-                c =>
-                    c !== 'q' &&
-                    c !== 'resourceName' &&
-                    filterValues[c]?.length > 0
-            );
-            if (!activeCats.length) return true;
-
-            const labels = item.metadata?.labels || [];
-            return activeCats.every(cat =>
-                filterValues[cat].some((val: string) =>
-                    labels.includes(`${cat}:${val}`)
-                )
-            );
-        });
-    }, [fullItems, filterValues]);
-    //prepare the context value for the list, including the filtered items,
-    // filter values and available filters extracted from the full list of items
-    const listContext = useList({ data: filteredItems });
-    const availableFilters = useMemo(
-        () => extractFilters(fullItems),
-        [fullItems]
-    );
-    const activeTemplate = useMemo(() => {
-        if (!selectedTemplate) return null;
-
-        return (
-            filteredItems.find(
-                item =>
-                    item.name === selectedTemplate.name &&
-                    item.metadata?.version ===
-                        selectedTemplate.metadata?.version
-            ) || null
-        );
-    }, [filteredItems, selectedTemplate]);
-
-    //data filtered
-    //filters
-    //function to set filters
-    //available filters extracted from the catalog
-    //selected template
-    //function to set selected template
-
-    const customContext = {
-        ...listContext,
-        filterValues,
-        setFilters: setFilterValues,
-        availableFilters,
-        selectedTemplate: activeTemplate,
-        setSelectedTemplate,
-    } as any;
-    //showTypeFilter for showing filter by resource or not, generic hub page shows the filter,
-    // while specific pages for resource types hide it, since they are already filtered by type
-    //resourceName for title, subtitle and description
     return (
-        <ListContextProvider value={customContext}>
-            <HubLayout
-                showTypeFilter={!resourceName}
-                resourceName={resourceName}
-            />
-        </ListContextProvider>
+        <ExternalSourceBase provider={provider} resource={resource}>
+            <HubLayout />
+        </ExternalSourceBase>
     );
+};
 
-    /* * FUTURE TODO:
-     * In the future with dataProvider we can replace with:
-     * return (
-     * <ListBase resource="functions" >
-     * <HubLayout />
-     * </ListBase>
-     * );
-     */
+const HubLayout = () => {
+    const translate = useTranslate();
+    const { resource, selected, setSelected } = useExternalSource();
+
+    // pages.hub.title_<resource>, falling back to pages.hub.title
+    const title = translate(`pages.hub.title_${resource}`, {
+        _: translate('pages.hub.title'),
+    });
+    const subtitle = translate(`pages.hub.subtitle_${resource}`, {
+        _: translate('pages.hub.subtitle'),
+    });
+
+    return (
+        <Container maxWidth={false} sx={{ pb: 2, overflowX: 'hidden' }}>
+            <PageTitle
+                text={title}
+                secondaryText={subtitle}
+                icon={<DataObject fontSize="large" />}
+            />
+            {selected && (
+                <TopToolbar>
+                    <Button
+                        size="small"
+                        label="ra.action.back"
+                        onClick={() => setSelected(null)}
+                    >
+                        <ArrowBack fontSize="small" />
+                    </Button>
+                    <HubImportButton
+                        item={selected}
+                        sx={{ marginLeft: 'auto' }}
+                    />
+                    <HubDetailActions item={selected} />
+                </TopToolbar>
+            )}
+            <FlatCard
+                sx={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 3,
+                    p: 2,
+                    width: '100%',
+                    overflowX: 'hidden',
+                    boxSizing: 'border-box',
+                }}
+            >
+                {selected ? <HubDetail item={selected} /> : <HubList />}
+            </FlatCard>
+        </Container>
+    );
+};
+
+/** the item: type, name, description, version, labels, then its readme */
+const HubDetail = ({ item }: { item: ExternalItem }) => (
+    <RecordContextProvider value={item}>
+        <Stack spacing={2} sx={{ minWidth: 0 }}>
+            <Stack direction="row" spacing={1}>
+                <ChipField
+                    source="resourceName"
+                    size="small"
+                    color="primary"
+                    variant="outlined"
+                />
+                <ChipField
+                    source="kind"
+                    size="small"
+                    color="secondary"
+                    variant="outlined"
+                />
+            </Stack>
+            <Typography
+                variant="h5"
+                sx={{
+                    color: 'primary.main',
+                    fontWeight: 'bold',
+                    overflowWrap: 'anywhere',
+                }}
+            >
+                {displayName(item)}
+            </Typography>
+            <SimpleShowLayout sx={{ p: 0 }}>
+                <TextField
+                    source="metadata.description"
+                    label="fields.description.title"
+                    emptyText="-"
+                />
+                <TextField
+                    source="metadata.version"
+                    label="fields.version.title"
+                    emptyText="-"
+                />
+                <LabelsField
+                    source="metadata.labels"
+                    label="fields.labels.title"
+                    size="small"
+                />
+            </SimpleShowLayout>
+            <Divider />
+            <HubReadme item={item} />
+        </Stack>
+    </RecordContextProvider>
+);
+
+const HubList = () => {
+    const translate = useTranslate();
+    const { resource } = useExternalSource();
+    const types = useExternalTypeChoices();
+    const labels = useExternalLabelFilters();
+
+    const filters = [
+        <TextInput
+            key="q"
+            source="q"
+            label={translate('pages.hub.search.title')}
+            alwaysOn
+            resettable
+            helperText={false}
+        />,
+        // the type only when the items are of several resources
+        ...(!resource && types.length > 0
+            ? [
+                  <SelectArrayInput
+                      key="resourceName"
+                      source="resourceName"
+                      label={translate('pages.hub.resource_type')}
+                      choices={types}
+                      {...SELECT_ARRAY_FILTER_PROPS}
+                  />,
+              ]
+            : []),
+        ...labels,
+    ];
+
+    return (
+        <Box>
+            <Box sx={{ mb: 2 }}>
+                <FilterForm filters={filters} />
+            </Box>
+            <GridList
+                spacing={2}
+                linkType={false}
+                component={<Box sx={{ width: '100%' }} />}
+                empty={<Empty resource="hub" hasCreate={false} />}
+            >
+                <HubCard />
+            </GridList>
+        </Box>
+    );
 };

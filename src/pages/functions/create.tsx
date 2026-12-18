@@ -13,9 +13,8 @@ import {
 } from 'react-admin';
 import { CreatePageTitle } from '../../common/components/layout/PageTitle';
 import { FunctionIcon } from '../../resources/functions/icon';
-import { TemplatesSelector } from '../../common/components/TemplatesSelector';
 import { FlatCard } from '../../common/components/layout/FlatCard';
-import { useGetTemplates } from '../../common/provider/templateProvider';
+import { TemplateSelector, useGetTemplates } from '../../features/templates';
 
 import { FunctionCreateForm } from '../../resources/functions/create/FunctionForm';
 import { HubButton } from '../../common/components/buttons/HubButton';
@@ -34,19 +33,18 @@ export const FunctionCreateView = () => {
     const resource = useResourceContext();
     const redirect = useRedirect();
 
-    const { data: templates, isLoading } = useGetTemplates(resource);
+    const { data: templates, isPending } = useGetTemplates(resource);
     const [template, setTemplate] = useState<any | undefined>();
 
     return (
         <Container maxWidth={false} sx={{ pb: 2 }}>
             <CreatePageTitle icon={<FunctionIcon fontSize={'large'} />} />
 
-            {isLoading ? (
+            {isPending ? (
                 <LinearProgress />
             ) : templates && templates.length > 0 && template === undefined ? (
-                <TemplatesSelector
-                    templates={templates}
-                    template={template}
+                <TemplateSelector
+                    resource={resource}
                     onSelected={setTemplate}
                 />
             ) : (
