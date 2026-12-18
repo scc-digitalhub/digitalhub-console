@@ -21,7 +21,7 @@ import {
 } from './common/provider/httpClientProvider';
 import initSearchProvider from './common/provider/searchProvider';
 import { themeProvider } from './common/provider/themeProvider';
-import { LoginPage as OidcLoginPage } from '@dslab/ra-auth-oidc';
+import { LoginPage } from './common/components/LoginPage';
 import {
     OidcAuthProvider,
     BasicAuthProvider,
@@ -115,8 +115,9 @@ const httpClientProvider =
         : ExternalHttpProxyProvider(PROXY_URL, authProvider);
 const searchProvider = initSearchProvider(API_URL, httpClient);
 
+//login button and/or form, as published by the issuer
 const MyLoginPage =
-    authProvider && ISSUER_URI && CLIENT_ID ? <OidcLoginPage /> : undefined;
+    authProvider && ISSUER_URI && CLIENT_ID ? <LoginPage /> : undefined;
 
 const theme = themeProvider();
 
