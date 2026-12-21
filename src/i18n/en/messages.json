@@ -20,7 +20,8 @@
     },
     "login": {
         "no_methods": "No sign in method is available. Please contact the administrator.",
-        "unreachable": "Unable to reach the authentication server. Please try again later."
+        "unreachable": "Unable to reach the authentication server. Please try again later.",
+        "retry": "Try again"
     },
     "logs": {
         "no_logs_to_show": "No logs to show"

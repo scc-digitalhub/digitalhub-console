@@ -20,7 +20,8 @@
     },
     "login": {
         "no_methods": "Nessun metodo di accesso disponibile. Contatta l'amministratore.",
-        "unreachable": "Impossibile contattare il server di autenticazione. Riprova più tardi."
+        "unreachable": "Impossibile contattare il server di autenticazione. Riprova più tardi.",
+        "retry": "Riprova"
     },
     "logs": {
         "no_logs_to_show": "Nessun log da mostrare"

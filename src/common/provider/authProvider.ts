@@ -7,7 +7,12 @@ import {
     OidcConfiguration,
     UserStoreTypes,
 } from '@dslab/ra-auth-oidc';
-import { User, UserManager, WebStorageStateStore } from 'oidc-client-ts';
+import {
+    ErrorResponse,
+    User,
+    UserManager,
+    WebStorageStateStore,
+} from 'oidc-client-ts';
 import { useMemo } from 'react';
 import {
     Identifier,
@@ -16,6 +21,7 @@ import {
     AuthProvider,
     useGetIdentity,
     RaRecord,
+    HttpError,
 } from 'react-admin';
 
 const refreshUser = (provider: AuthProvider, loginUrl: string) => {
@@ -74,13 +80,29 @@ export type OidcAwareAuthProvider = AuthorizationAwareAuthProvider & {
     getLoginFlows: () => Promise<LoginFlows>;
 };
 
+//seconds before expiry to start renewing (shorter than the token lifetime)
+const RENEW_MARGIN = 60;
+
+/**
+ * Wrong credentials in a password grant: standard OAuth2 errors, or a 400/401
+ * from token servers which do not use the standard error format (ex. core).
+ * Network errors and 5xx are not credentials errors.
+ */
+const isCredentialsError = (e: any): boolean => {
+    if (e instanceof ErrorResponse) {
+        return e.error === 'invalid_grant' || e.error === 'invalid_client';
+    }
+    return /\((400|401)\)/.test(e?.message ?? '');
+};
+
 /**
  * OpenID Connect provider for the core token server, on a single user manager
  * (oidc-client-ts). The login flows are those published by the issuer
  * metadata (well-known):
  * - authorization code: `login()` redirects, `handleCallback()` completes
  * - password: `login({ username, password })` posts to the token endpoint
- * Expired access tokens are renewed with the refresh token, when available.
+ * Access tokens are renewed ahead of expiry with the refresh token, one tab
+ * at a time: refresh tokens are rotated and single use.
  */
 export const OidcAuthProvider = (
     props: OidcConfiguration & {
@@ -114,31 +136,90 @@ export const OidcAuthProvider = (
         ...(props.issuerUrl && { metadataUrl: props.issuerUrl }),
         ...(props.display && { display: props.display }),
         ...(props.prompt && { prompt: props.prompt }),
-        //renewal on demand (see getUser), never on timers
+        //renewal on demand (see getUser), never on timers: timers fire in every tab
         automaticSilentRenew: false,
     });
 
-    //refresh tokens are single use: share one renewal among concurrent callers
+    //remove the stored user and the cached identity
+    const clearSession = async () => {
+        sessionStorage.removeItem('user');
+        await userManager.removeUser();
+    };
+
+    //a refresh token whose renewal failed: never retried
+    let failedRefreshToken: string | undefined;
+    //renewal in progress in this tab, shared among concurrent callers
     let pendingRenew: Promise<User | null> | null = null;
+
+    // One renewal at a time across all tabs (user and refresh token are shared
+    // via storage, refresh tokens are single use): the stored user is read
+    // again inside the lock, another tab may have renewed it already.
+    const renewLocked = async (): Promise<User | null> => {
+        const current = await userManager.getUser();
+        if (
+            !current?.refresh_token ||
+            current.refresh_token === failedRefreshToken
+        ) {
+            return null;
+        }
+        if ((current.expires_in ?? Infinity) > RENEW_MARGIN) {
+            //another tab already renewed
+            return current;
+        }
+        try {
+            return await userManager.signinSilent();
+        } catch (e) {
+            failedRefreshToken = current.refresh_token;
+            return null;
+        }
+    };
+
     const renew = (): Promise<User | null> => {
         if (!pendingRenew) {
-            pendingRenew = userManager
-                .signinSilent()
-                .catch(() => null)
-                .finally(() => {
-                    pendingRenew = null;
-                });
+            const locked: Promise<User | null> = navigator.locks
+                .request('oidc-renew', renewLocked)
+                //the lock types wrap the callback promise: unwrap it
+                .then(user => user);
+            pendingRenew = locked.finally(() => {
+                pendingRenew = null;
+            });
         }
         return pendingRenew;
     };
 
-    //current user, renewed when the access token is expired
+    // Current user: renewed in the background when close to expiry (the
+    // current token is still used meanwhile), waited for only when expired.
     const getUser = async (): Promise<User | null> => {
         const user = await userManager.getUser();
-        if (user && user.expired) {
-            return user.refresh_token ? renew() : null;
+        if (!user) {
+            return null;
         }
-        return user;
+
+        if ((user.expires_in ?? Infinity) > RENEW_MARGIN) {
+            return user;
+        }
+
+        const renewable =
+            !!user.refresh_token && user.refresh_token !== failedRefreshToken;
+
+        if (!user.expired) {
+            if (renewable) {
+                renew().catch(() => {});
+            }
+            return user;
+        }
+
+        return renewable ? renew() : null;
+    };
+
+    //identity and permissions from the console login url: a failure ends the session
+    const loadIdentity = async () => {
+        try {
+            await refreshUser(provider, loginUrl);
+        } catch (e) {
+            await clearSession();
+            throw e;
+        }
     };
 
     const provider: OidcAwareAuthProvider = {
@@ -161,9 +242,11 @@ export const OidcAuthProvider = (
                         password: params.password,
                     });
                 } catch (e) {
-                    throw new Error('ra.auth.sign_in_error');
+                    throw isCredentialsError(e)
+                        ? new Error('ra.auth.sign_in_error')
+                        : e;
                 }
-                await refreshUser(provider, loginUrl);
+                await loadIdentity();
                 return;
             }
 
@@ -173,12 +256,14 @@ export const OidcAuthProvider = (
         handleCallback: async () => {
             const user = await userManager.signinRedirectCallback();
             await userManager.storeUser(user);
-            await refreshUser(provider, loginUrl);
+            await loadIdentity();
         },
         getAuthorization: async () => {
             const user = await getUser();
             if (!user) {
-                throw new Error('missing access token');
+                //no usable token: a 401 makes react-admin log out
+                await clearSession();
+                throw new HttpError('ra.auth.auth_check_error', 401);
             }
             return 'Bearer ' + user.access_token;
         },
@@ -189,25 +274,19 @@ export const OidcAuthProvider = (
             }
         },
         checkError: async error => {
-            const status = error.status;
-            if (status === 401) {
-                //the access token may be expired: try once to renew it
-                const user = await userManager.getUser();
-                if (user?.refresh_token && (await renew())) {
-                    return;
-                }
-                return Promise.reject();
+            //tokens are renewed ahead of expiry: a 401 means not authorized
+            if (error.status === 401) {
+                throw error;
             }
-            if (status === 403) {
-                return Promise.reject({
+            if (error.status === 403) {
+                throw {
                     logoutUser: false,
                     message: 'ra.notification.not_authorized',
-                });
+                };
             }
         },
         logout: async () => {
-            sessionStorage.removeItem('user');
-            await userManager.removeUser();
+            await clearSession();
             return logoutTo;
         },
         getIdentity: async () => {

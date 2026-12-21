@@ -6,11 +6,12 @@ import { LoginForm as OidcLoginForm } from '@dslab/ra-auth-oidc';
 import {
     Alert,
     Box,
+    Button,
     CardContent,
     CircularProgress,
     Divider,
 } from '@mui/material';
-import { useEffect, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { Login, LoginForm, useAuthProvider, useTranslate } from 'react-admin';
 import { LoginFlows, OidcAwareAuthProvider } from '../provider/authProvider';
 
@@ -34,9 +35,12 @@ export const LoginPage = () => {
         | undefined;
     const translate = useTranslate();
     const [state, setState] = useState<LoginState>({ status: 'loading' });
+    //incremented to fetch the flows again after an error
+    const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
         let active = true;
+        setState({ status: 'loading' });
         const resolve = authProvider?.getLoginFlows
             ? authProvider.getLoginFlows()
             : Promise.resolve(DEFAULT_FLOWS);
@@ -57,11 +61,13 @@ export const LoginPage = () => {
         return () => {
             active = false;
         };
-    }, [authProvider]);
+    }, [authProvider, attempt]);
 
-    const message = (key: string) => (
+    const message = (key: string, action?: ReactNode) => (
         <CardContent>
-            <Alert severity="warning">{translate(key)}</Alert>
+            <Alert severity="warning" action={action}>
+                {translate(key)}
+            </Alert>
         </CardContent>
     );
 
@@ -75,7 +81,16 @@ export const LoginPage = () => {
         }
 
         if (state.status === 'error') {
-            return message('messages.login.unreachable');
+            return message(
+                'messages.login.unreachable',
+                <Button
+                    color="inherit"
+                    size="small"
+                    onClick={() => setAttempt(a => a + 1)}
+                >
+                    {translate('messages.login.retry')}
+                </Button>
+            );
         }
 
         const { code, password } = state.flows;
