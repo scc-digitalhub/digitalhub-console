@@ -14,9 +14,6 @@ import { ReactNode, useEffect, useState } from 'react';
 import { Login, LoginForm, useAuthProvider, useTranslate } from 'react-admin';
 import { LoginFlow, OidcAwareAuthProvider } from '../provider/authProvider';
 
-//providers without a login flow: authorization code only
-const DEFAULT_FLOW: LoginFlow = 'auth_code';
-
 type LoginState =
     | { status: 'loading' }
     | { status: 'ready'; flow: LoginFlow | null }
@@ -40,9 +37,10 @@ export const LoginPage = () => {
     useEffect(() => {
         let active = true;
         setState({ status: 'loading' });
+        //the flow is chosen by the provider only: none if it can not choose
         const resolve = authProvider?.getLoginFlow
             ? authProvider.getLoginFlow()
-            : Promise.resolve(DEFAULT_FLOW);
+            : Promise.resolve(null);
 
         resolve
             .then(flow => {
