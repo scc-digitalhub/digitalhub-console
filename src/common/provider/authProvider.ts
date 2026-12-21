@@ -67,17 +67,18 @@ const refreshUser = (provider: AuthProvider, loginUrl: string) => {
 };
 
 /**
- * Login flows published by the issuer (well-known metadata):
- * authorization code = login button + redirect + callback,
- * password = username/password form posted to the token endpoint.
+ * Login flows, named after their OAuth2 grants:
+ * password = username/password form posted to the token endpoint,
+ * auth_code = login button + redirect + callback (authorization code).
  */
-export type LoginFlows = {
-    code: boolean;
-    password: boolean;
-};
+export type LoginFlow = 'password' | 'auth_code';
+
+//flows in order of preference: the first published by the issuer is used
+const LOGIN_FLOW_PRIORITY: LoginFlow[] = ['password', 'auth_code'];
 
 export type OidcAwareAuthProvider = AuthorizationAwareAuthProvider & {
-    getLoginFlows: () => Promise<LoginFlows>;
+    //the login flow to use, null when the issuer publishes none
+    getLoginFlow: () => Promise<LoginFlow | null>;
 };
 
 //seconds before expiry to start renewing (shorter than the token lifetime)
@@ -97,10 +98,10 @@ const isCredentialsError = (e: any): boolean => {
 
 /**
  * OpenID Connect provider for the core token server, on a single user manager
- * (oidc-client-ts). The login flows are those published by the issuer
- * metadata (well-known):
- * - authorization code: `login()` redirects, `handleCallback()` completes
+ * (oidc-client-ts). The login flow is the first, by priority, published by
+ * the issuer metadata (well-known):
  * - password: `login({ username, password })` posts to the token endpoint
+ * - auth_code: `login()` redirects, `handleCallback()` completes
  * Access tokens are renewed ahead of expiry with the refresh token, one tab
  * at a time: refresh tokens are rotated and single use.
  */
@@ -223,15 +224,16 @@ export const OidcAuthProvider = (
     };
 
     const provider: OidcAwareAuthProvider = {
-        getLoginFlows: async () => {
+        getLoginFlow: async () => {
             const metadata = await userManager.metadataService.getMetadata();
             const grants = metadata.grant_types_supported;
-            return {
-                code:
+            const published: Record<LoginFlow, boolean> = {
+                password: !!grants && grants.includes('password'),
+                auth_code:
                     !!metadata.authorization_endpoint &&
                     (!grants || grants.includes('authorization_code')),
-                password: !!grants && grants.includes('password'),
             };
+            return LOGIN_FLOW_PRIORITY.find(flow => published[flow]) ?? null;
         },
         login: async (params: any) => {
             if (params?.username || params?.password) {

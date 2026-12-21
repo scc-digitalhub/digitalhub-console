@@ -9,25 +9,24 @@ import {
     Button,
     CardContent,
     CircularProgress,
-    Divider,
 } from '@mui/material';
 import { ReactNode, useEffect, useState } from 'react';
 import { Login, LoginForm, useAuthProvider, useTranslate } from 'react-admin';
-import { LoginFlows, OidcAwareAuthProvider } from '../provider/authProvider';
+import { LoginFlow, OidcAwareAuthProvider } from '../provider/authProvider';
 
-//providers without login flows: authorization code only
-const DEFAULT_FLOWS: LoginFlows = { code: true, password: false };
+//providers without a login flow: authorization code only
+const DEFAULT_FLOW: LoginFlow = 'auth_code';
 
 type LoginState =
     | { status: 'loading' }
-    | { status: 'ready'; flows: LoginFlows }
+    | { status: 'ready'; flow: LoginFlow | null }
     | { status: 'error' };
 
 /**
- * Login page driven by the flows published by the issuer: a login button for
- * the authorization code flow and/or a username/password form for the
- * password flow. A message is shown when the issuer can not be reached or
- * publishes no supported flow.
+ * Login page for the flow chosen by the auth provider: a username/password
+ * form for the password flow, a login button for the authorization code flow.
+ * A message is shown when the issuer can not be reached or publishes no
+ * supported flow.
  */
 export const LoginPage = () => {
     const authProvider = useAuthProvider() as
@@ -35,20 +34,20 @@ export const LoginPage = () => {
         | undefined;
     const translate = useTranslate();
     const [state, setState] = useState<LoginState>({ status: 'loading' });
-    //incremented to fetch the flows again after an error
+    //incremented to fetch the flow again after an error
     const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
         let active = true;
         setState({ status: 'loading' });
-        const resolve = authProvider?.getLoginFlows
-            ? authProvider.getLoginFlows()
-            : Promise.resolve(DEFAULT_FLOWS);
+        const resolve = authProvider?.getLoginFlow
+            ? authProvider.getLoginFlow()
+            : Promise.resolve(DEFAULT_FLOW);
 
         resolve
-            .then(flows => {
+            .then(flow => {
                 if (active) {
-                    setState({ status: 'ready', flows });
+                    setState({ status: 'ready', flow });
                 }
             })
             .catch(() => {
@@ -93,18 +92,14 @@ export const LoginPage = () => {
             );
         }
 
-        const { code, password } = state.flows;
-        if (!code && !password) {
-            return message('messages.login.no_methods');
+        switch (state.flow) {
+            case 'password':
+                return <LoginForm />;
+            case 'auth_code':
+                return <OidcLoginForm />;
+            default:
+                return message('messages.login.no_methods');
         }
-
-        return (
-            <>
-                {code && <OidcLoginForm />}
-                {code && password && <Divider />}
-                {password && <LoginForm />}
-            </>
-        );
     };
 
     return (
