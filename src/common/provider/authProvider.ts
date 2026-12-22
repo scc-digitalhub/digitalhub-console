@@ -97,6 +97,19 @@ const isCredentialsError = (e: any): boolean => {
 };
 
 /**
+ * Refresh token rejected by the token server: final, never retried. Standard
+ * invalid_grant, or a 400 from token servers which do not use the standard
+ * error format (ex. core: used or expired tokens). Network errors and 5xx are
+ * transient.
+ */
+const isRejectedRefreshToken = (e: any): boolean => {
+    if (e instanceof ErrorResponse) {
+        return e.error === 'invalid_grant';
+    }
+    return /\(400\)/.test(e?.message ?? '');
+};
+
+/**
  * OpenID Connect provider for the core token server, on a single user manager
  * (oidc-client-ts). The login flow is the first, by priority, published by
  * the issuer metadata (well-known):
@@ -147,7 +160,7 @@ export const OidcAuthProvider = (
         await userManager.removeUser();
     };
 
-    //a refresh token rejected by the token server (invalid_grant): never retried
+    //a refresh token rejected by the token server: never retried
     let failedRefreshToken: string | undefined;
     //renewal in progress in this tab, shared among concurrent callers
     let pendingRenew: Promise<User | null> | null = null;
@@ -172,7 +185,7 @@ export const OidcAuthProvider = (
         } catch (e) {
             //only a rejected token is final: network errors and 5xx are
             //transient, the renewal is tried again on the next call
-            if (e instanceof ErrorResponse && e.error === 'invalid_grant') {
+            if (isRejectedRefreshToken(e)) {
                 failedRefreshToken = current.refresh_token;
             }
             return null;
