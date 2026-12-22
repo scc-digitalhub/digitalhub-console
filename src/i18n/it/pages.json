@@ -148,6 +148,12 @@
         "add_direct_success": "Risorsa aggiunta con successo",
         "add_direct_error": "Errore durante l'aggiunta della risorsa: %{error}"
     },
+    "templates": {
+        "search": {
+            "title": "Nome o Descrizione"
+        },
+        "resource_type": "Tipo risorsa"
+    },
     "services": {
         "title": "Servizi",
         "helperText": "Esplora e visualizza i servizi in esecuzione"
