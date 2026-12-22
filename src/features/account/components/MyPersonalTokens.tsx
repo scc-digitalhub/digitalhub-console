@@ -114,7 +114,7 @@ export const MyPersonalTokens = () => {
     );
 };
 
-const scopes = ['profile', 'openid', 'credentials'];
+const scopes = ['profile', 'openid', 'credentials', 'mcp'];
 
 const PersonalTokensToolbar = () => {
     const translate = useTranslate();
