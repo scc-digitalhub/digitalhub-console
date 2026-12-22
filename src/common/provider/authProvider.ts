@@ -74,7 +74,7 @@ const refreshUser = (provider: AuthProvider, loginUrl: string) => {
 export type LoginFlow = 'password' | 'auth_code';
 
 //flows in order of preference: the first published by the issuer is used
-const LOGIN_FLOW_PRIORITY: LoginFlow[] = ['password', 'auth_code'];
+const LOGIN_FLOW_PRIORITY: LoginFlow[] = ['auth_code', 'password'];
 
 export type OidcAwareAuthProvider = AuthorizationAwareAuthProvider & {
     //the login flow to use, null when the issuer publishes none
@@ -100,8 +100,8 @@ const isCredentialsError = (e: any): boolean => {
  * OpenID Connect provider for the core token server, on a single user manager
  * (oidc-client-ts). The login flow is the first, by priority, published by
  * the issuer metadata (well-known):
- * - password: `login({ username, password })` posts to the token endpoint
  * - auth_code: `login()` redirects, `handleCallback()` completes
+ * - password: `login({ username, password })` posts to the token endpoint
  * Access tokens are renewed ahead of expiry with the refresh token, one tab
  * at a time: refresh tokens are rotated and single use.
  */
@@ -147,7 +147,7 @@ export const OidcAuthProvider = (
         await userManager.removeUser();
     };
 
-    //a refresh token whose renewal failed: never retried
+    //a refresh token rejected by the token server (invalid_grant): never retried
     let failedRefreshToken: string | undefined;
     //renewal in progress in this tab, shared among concurrent callers
     let pendingRenew: Promise<User | null> | null = null;
@@ -170,7 +170,11 @@ export const OidcAuthProvider = (
         try {
             return await userManager.signinSilent();
         } catch (e) {
-            failedRefreshToken = current.refresh_token;
+            //only a rejected token is final: network errors and 5xx are
+            //transient, the renewal is tried again on the next call
+            if (e instanceof ErrorResponse && e.error === 'invalid_grant') {
+                failedRefreshToken = current.refresh_token;
+            }
             return null;
         }
     };
